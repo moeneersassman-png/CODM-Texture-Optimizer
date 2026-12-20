@@ -32,8 +32,26 @@ class MainActivity : Activity() {
         window.statusBarColor = bg
         window.navigationBarColor = bg
         window.decorView.systemUiVisibility = 0
-        buildUi()
-        refreshStats()
+        try {
+            buildUi()
+            refreshStats()
+        } catch (error: Throwable) {
+            showStartupError(error)
+        }
+    }
+
+    private fun showStartupError(error: Throwable) {
+        val details = android.util.Log.getStackTraceString(error)
+        val scroll = ScrollView(this)
+        val message = TextView(this).apply {
+            setBackgroundColor(bg)
+            setTextColor(white)
+            textSize = 14f
+            setPadding(dp(18), dp(24), dp(18), dp(24))
+            text = "STARTUP ERROR\\n\\n" + error.javaClass.name + ": " + (error.message ?: "No error message") + "\\n\\n" + details
+        }
+        scroll.addView(message)
+        setContentView(scroll)
     }
 
     private fun buildUi() {
