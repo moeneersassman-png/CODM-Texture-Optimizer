@@ -105,7 +105,6 @@ class MainActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(15), dp(14), dp(15), dp(14))
         setBackgroundColor(panel)
-        val lp = LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(10); content.addView(this, lp)
     }
 
     private fun statCard(parent: LinearLayout, label: String, initial: String): TextView {
