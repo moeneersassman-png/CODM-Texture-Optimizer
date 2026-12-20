@@ -22,6 +22,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.Locale
@@ -36,6 +37,16 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private lateinit var ramValue: TextView
     private lateinit var tempValue: TextView
+    private lateinit var cpuValue: TextView
+    private val thermalHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val cpuRefreshTask = object : Runnable {
+        override fun run() {
+            if (!isFinishing && !isDestroyed) {
+                updateCpuTemperature()
+                thermalHandler.postDelayed(this, 5_000)
+            }
+        }
+    }
     private lateinit var storageValue: TextView
     private var gamingModeOn = false
     private var previousInterruptionFilter = NotificationManager.INTERRUPTION_FILTER_ALL
@@ -54,7 +65,19 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        thermalHandler.removeCallbacks(cpuRefreshTask)
+        thermalHandler.post(cpuRefreshTask)
+    }
+
+    override fun onPause() {
+        thermalHandler.removeCallbacks(cpuRefreshTask)
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        thermalHandler.removeCallbacks(cpuRefreshTask)
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -91,6 +114,10 @@ class MainActivity : Activity() {
         ramValue = statCard(stats, "AVAILABLE RAM", "--")
         tempValue = statCard(stats, "BATTERY TEMP", "--")
         content.addView(stats)
+        val cpuStats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
+        cpuValue = statCard(cpuStats, "CPU / SOC TEMP", "Checking…")
+        content.addView(cpuStats)
+        text("CPU temperature checks every 5 seconds while this screen is open. Some phones block access to CPU thermal sensors.", 11, muted, false, 5)
         storageValue = TextView(this).apply { textSize = 12f; setTextColor(muted); setPadding(dp(2), dp(8), 0, dp(12)) }
         content.addView(storageValue)
         button("REFRESH DEVICE STATUS") { refreshStats() }
@@ -273,6 +300,26 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun updateCpuTemperature() {
+        try {
+            val thermalDir = File("/sys/class/thermal")
+            val zones = thermalDir.listFiles { file -> file.isDirectory && file.name.startsWith("thermal_zone") }
+            val readings = zones.orEmpty().mapNotNull { zone ->
+                try {
+                    val type = File(zone, "type").readText().trim().lowercase(Locale.US)
+                    // Only accept processor-related zones; do not mislabel battery, skin or GPU sensors as CPU.
+                    if (!(type.contains("cpu") || type.contains("soc") || type.contains("tsens") || type == "ap" || type.contains("application processor"))) return@mapNotNull null
+                    val raw = File(zone, "temp").readText().trim().toDoubleOrNull() ?: return@mapNotNull null
+                    val celsius = if (kotlin.math.abs(raw) >= 1000.0) raw / 1000.0 else raw
+                    if (celsius in -20.0..150.0) celsius else null
+                } catch (_: Exception) { null }
+            }
+            cpuValue.text = if (readings.isEmpty()) "Unavailable" else String.format(Locale.US, "%.1f°C", readings.maxOrNull() ?: return)
+        } catch (_: Exception) {
+            cpuValue.text = "Unavailable"
+        }
+    }
+
     private fun checkThermalStatus() {
         val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val tenths = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
@@ -340,6 +387,7 @@ class MainActivity : Activity() {
             val tenths = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
             tempValue.text = if (tenths >= 0) String.format(Locale.US, "%.1f°C", tenths / 10.0) else "N/A"
         } catch (_: Exception) { tempValue.text = "N/A" }
+        updateCpuTemperature()
         try {
             val stat = StatFs(android.os.Environment.getDataDirectory().path)
             storageValue.text = String.format(Locale.US, "INTERNAL STORAGE FREE   %.1f GB", stat.availableBytes / 1073741824.0)
