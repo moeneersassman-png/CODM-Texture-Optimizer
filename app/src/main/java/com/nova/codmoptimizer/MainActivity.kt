@@ -2,6 +2,7 @@ package com.nova.codmoptimizer
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -75,6 +76,14 @@ class MainActivity : Activity() {
         storageValue = TextView(this).apply { textSize = 12f; setTextColor(muted); setPadding(dp(2), dp(8), 0, dp(12)) }
         content.addView(storageValue)
         button("REFRESH DEVICE STATUS") { refreshStats() }
+        text("RAM CLEANER", 12, muted, true, 18)
+        val ramNote = card()
+        ramNote.addView(TextView(this).apply {
+            text = "Choose apps you are not using and ask Android to stop their background processes. Do not select apps you need for notifications, music, downloads or messaging."
+            setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
+        })
+        content.addView(ramNote)
+        button("SCAN & CLEAN SELECTED APPS") { showRamCleaner() }
         text("GAME TOOLS", 12, muted, true, 18)
         button("LAUNCH CALL OF DUTY: MOBILE") { launchCodm() }
         button("OPEN CODM APP SETTINGS") { openCodmSettings() }
@@ -148,6 +157,68 @@ class MainActivity : Activity() {
             val stat = StatFs(android.os.Environment.getDataDirectory().path)
             storageValue.text = String.format(Locale.US, "INTERNAL STORAGE FREE   %.1f GB", stat.availableBytes / 1073741824.0)
         } catch (_: Exception) { storageValue.text = "INTERNAL STORAGE FREE   N/A" }
+    }
+
+    private fun showRamCleaner() {
+        try {
+            val apps = packageManager.getInstalledApplications(0)
+                .filter { it.packageName != packageName && packageManager.getLaunchIntentForPackage(it.packageName) != null }
+                .sortedBy { packageManager.getApplicationLabel(it).toString().lowercase(Locale.getDefault()) }
+
+            if (apps.isEmpty()) {
+                Toast.makeText(this, "No user apps found.", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            val labels = apps.map { packageManager.getApplicationLabel(it).toString() }.toTypedArray()
+            val selected = BooleanArray(apps.size)
+            AlertDialog.Builder(this)
+                .setTitle("Select background apps")
+                .setMultiChoiceItems(labels, selected) { _, which, checked -> selected[which] = checked }
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CLEAN SELECTED") { _, _ ->
+                    val chosen = apps.indices.filter { selected[it] }
+                    if (chosen.isEmpty()) {
+                        Toast.makeText(this, "No apps selected.", Toast.LENGTH_SHORT).show()
+                        return@setPositiveButton
+                    }
+
+                    val before = readAvailableRam()
+                    val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+                    var requested = 0
+                    chosen.forEach { index ->
+                        try {
+                            manager.killBackgroundProcesses(apps[index].packageName)
+                            requested++
+                        } catch (_: Exception) { }
+                    }
+                    android.os.Handler(mainLooper).postDelayed({
+                        val after = readAvailableRam()
+                        refreshStats()
+                        val difference = (after - before) / 1048576.0
+                        val result = if (difference >= 0) {
+                            String.format(Locale.US, "Cleanup requested for %d apps. Available RAM changed by +%.0f MB.", requested, difference)
+                        } else {
+                            String.format(Locale.US, "Cleanup requested for %d apps. Available RAM changed by %.0f MB.", requested, difference)
+                        }
+                        AlertDialog.Builder(this)
+                            .setTitle("Cleanup finished")
+                            .setMessage(result + "\\n\\nAndroid may restart apps when needed. RAM readings can fluctuate, and this does not guarantee higher FPS.")
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }, 1200)
+                }
+                .show()
+        } catch (error: Exception) {
+            Toast.makeText(this, "Could not scan apps: " + (error.message ?: "unknown error"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun readAvailableRam(): Long {
+        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val info = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        return info.availMem
     }
 
     private fun launchCodm() {
