@@ -3,19 +3,29 @@ package com.nova.codmoptimizer
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
+import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.os.StatFs
 import android.provider.Settings
 import android.view.Gravity
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.Locale
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(7, 12, 23)
@@ -27,6 +37,9 @@ class MainActivity : Activity() {
     private lateinit var ramValue: TextView
     private lateinit var tempValue: TextView
     private lateinit var storageValue: TextView
+    private var gamingModeOn = false
+    private var previousInterruptionFilter = NotificationManager.INTERRUPTION_FILTER_ALL
+    private val worker = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +54,11 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onDestroy() {
+        worker.shutdownNow()
+        super.onDestroy()
+    }
+
     private fun showStartupError(error: Throwable) {
         val details = android.util.Log.getStackTraceString(error)
         val scroll = ScrollView(this)
@@ -49,7 +67,7 @@ class MainActivity : Activity() {
             setTextColor(white)
             textSize = 14f
             setPadding(dp(18), dp(24), dp(18), dp(24))
-            text = "STARTUP ERROR\\n\\n" + error.javaClass.name + ": " + (error.message ?: "No error message") + "\\n\\n" + details
+            text = "STARTUP ERROR\n\n" + error.javaClass.name + ": " + (error.message ?: "No error message") + "\n\n" + details
         }
         scroll.addView(message)
         setContentView(scroll)
@@ -62,7 +80,7 @@ class MainActivity : Activity() {
         setContentView(scroll)
         text("NOVA PERFORMANCE LAB", 12, cyan, true, 2)
         text("CODM OPTIMIZER", 27, white, true, 2)
-        text("VERSION 1.0  •  SNAPDRAGON 680", 11, muted, true, 18)
+        text("VERSION 1.1  •  SNAPDRAGON 680", 11, muted, true, 18)
         val hero = card()
         hero.addView(TextView(this).apply { text = "GAMING STATUS"; setTextColor(muted); textSize = 11f; letterSpacing = .12f })
         hero.addView(TextView(this).apply { text = "READY TO PLAY"; setTextColor(cyan); textSize = 23f; setTypeface(null, 1); setPadding(0, dp(7), 0, dp(4)) })
@@ -76,6 +94,43 @@ class MainActivity : Activity() {
         storageValue = TextView(this).apply { textSize = 12f; setTextColor(muted); setPadding(dp(2), dp(8), 0, dp(12)) }
         content.addView(storageValue)
         button("REFRESH DEVICE STATUS") { refreshStats() }
+
+        text("GAMING MODE", 12, muted, true, 18)
+        val modeCard = card()
+        modeCard.addView(TextView(this).apply {
+            text = "Keep the screen awake while you play. Optional Priority interruptions can be enabled if you grant Do Not Disturb access."
+            setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
+        })
+        content.addView(modeCard)
+        button("TURN GAMING MODE ON / OFF") { toggleGamingMode() }
+
+        text("NETWORK ANALYZER", 12, muted, true, 18)
+        val networkCard = card()
+        networkCard.addView(TextView(this).apply {
+            text = "Check the active connection and run five short connection tests to Cloudflare. Results are TCP connection latency, not an in-game server ping."
+            setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
+        })
+        content.addView(networkCard)
+        button("RUN NETWORK TEST") { runNetworkTest() }
+
+        text("THERMAL PROTECTION", 12, muted, true, 18)
+        val thermalCard = card()
+        thermalCard.addView(TextView(this).apply {
+            text = "Read battery temperature and Android thermal status when supported. This app cannot force-cool the processor."
+            setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
+        })
+        content.addView(thermalCard)
+        button("CHECK THERMAL STATUS") { checkThermalStatus() }
+
+        text("GAMING BENCHMARK", 12, muted, true, 18)
+        val benchmarkCard = card()
+        benchmarkCard.addView(TextView(this).apply {
+            text = "Run a short CPU calculation test and record the number of prime numbers found. This is a repeatable CPU workload, not an FPS test."
+            setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
+        })
+        content.addView(benchmarkCard)
+        button("RUN CPU BENCHMARK") { runBenchmark() }
+
         text("RAM CLEANER", 12, muted, true, 18)
         val ramNote = card()
         ramNote.addView(TextView(this).apply {
@@ -142,6 +197,138 @@ class MainActivity : Activity() {
         val lp = LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(8); content.addView(view, lp)
     }
 
+    private fun toggleGamingMode() {
+        if (gamingModeOn) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            try {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(previousInterruptionFilter)
+            } catch (_: Exception) { }
+            gamingModeOn = false
+            Toast.makeText(this, "Gaming Mode turned off.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        gamingModeOn = true
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 23 && !nm.isNotificationPolicyAccessGranted) {
+            AlertDialog.Builder(this)
+                .setTitle("Optional: reduce interruptions")
+                .setMessage("Gaming Mode is on and the screen will stay awake. To enable Priority interruption filtering, grant Do Not Disturb access in the next screen. You can skip this.")
+                .setPositiveButton("OPEN ACCESS SETTINGS") { _, _ ->
+                    try { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+                    catch (_: Exception) { Toast.makeText(this, "Could not open Do Not Disturb settings.", Toast.LENGTH_SHORT).show() }
+                }
+                .setNegativeButton("SKIP", null)
+                .show()
+        } else {
+            try {
+                previousInterruptionFilter = nm.currentInterruptionFilter
+                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+            } catch (_: Exception) { }
+        }
+        Toast.makeText(this, "Gaming Mode on: screen will stay awake.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun runNetworkTest() {
+        Toast.makeText(this, "Testing network…", Toast.LENGTH_SHORT).show()
+        worker.execute {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val network = cm.activeNetwork
+            val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+            val connection = when {
+                caps == null -> "No active network"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                else -> "Other connection"
+            }
+            val times = mutableListOf<Long>()
+            var failures = 0
+            repeat(5) {
+                val socket = Socket()
+                try {
+                    val start = System.nanoTime()
+                    socket.connect(InetSocketAddress("1.1.1.1", 443), 2500)
+                    times.add((System.nanoTime() - start) / 1_000_000)
+                } catch (_: Exception) {
+                    failures++
+                } finally {
+                    try { socket.close() } catch (_: Exception) { }
+                }
+            }
+            val result = if (times.isEmpty()) "All 5 connection attempts failed or timed out."
+            else {
+                val avg = times.average()
+                val min = times.minOrNull() ?: 0L
+                val max = times.maxOrNull() ?: 0L
+                String.format(Locale.US, "Connection: %s\nSuccessful tests: %d/5\nFailed tests: %d/5\nAverage TCP connect time: %.0f ms\nFastest: %d ms\nSlowest: %d ms", connection, times.size, failures, avg, min, max)
+            }
+            runOnUiThread {
+                if (!isFinishing) AlertDialog.Builder(this)
+                    .setTitle("Network test results")
+                    .setMessage(result + "\n\nThis tests connection setup to 1.1.1.1:443, not latency to the CODM game server.")
+                    .setPositiveButton("OK", null).show()
+            }
+        }
+    }
+
+    private fun checkThermalStatus() {
+        val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val tenths = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val batteryText = if (tenths >= 0) String.format(Locale.US, "%.1f°C", tenths / 10.0) else "Unavailable"
+        val thermalText = if (Build.VERSION.SDK_INT >= 29) {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            when (pm.currentThermalStatus) {
+                PowerManager.THERMAL_STATUS_NONE -> "Normal"
+                PowerManager.THERMAL_STATUS_LIGHT -> "Light"
+                PowerManager.THERMAL_STATUS_MODERATE -> "Moderate"
+                PowerManager.THERMAL_STATUS_SEVERE -> "Severe"
+                PowerManager.THERMAL_STATUS_CRITICAL -> "Critical"
+                PowerManager.THERMAL_STATUS_EMERGENCY -> "Emergency"
+                PowerManager.THERMAL_STATUS_SHUTDOWN -> "Shutdown level"
+                else -> "Unknown"
+            }
+        } else "Not exposed by this Android version"
+        val warning = when {
+            Build.VERSION.SDK_INT >= 29 && (getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> "\n\nWARNING: Android reports severe thermal stress. Stop playing and let the phone cool."
+            tenths >= 450 -> "\n\nWARNING: Battery temperature is high. Stop playing and let the phone cool."
+            tenths >= 400 -> "\n\nCaution: Battery is warm. Consider taking a break."
+            else -> "\n\nNo high-temperature warning from the available readings."
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Thermal protection")
+            .setMessage("Battery temperature: $batteryText\nAndroid thermal status: $thermalText$warning\n\nBattery temperature is not the same as CPU temperature.")
+            .setPositiveButton("OK", null).show()
+    }
+
+    private fun runBenchmark() {
+        Toast.makeText(this, "CPU benchmark running…", Toast.LENGTH_SHORT).show()
+        worker.execute {
+            val start = System.nanoTime()
+            val duration = 2_000_000_000L
+            var candidate = 2
+            var primes = 0
+            while (System.nanoTime() - start < duration) {
+                var isPrime = true
+                var divisor = 2
+                while (divisor * divisor <= candidate) {
+                    if (candidate % divisor == 0) { isPrime = false; break }
+                    divisor++
+                }
+                if (isPrime) primes++
+                candidate++
+            }
+            val elapsed = (System.nanoTime() - start) / 1_000_000.0
+            runOnUiThread {
+                if (!isFinishing) AlertDialog.Builder(this)
+                    .setTitle("CPU benchmark complete")
+                    .setMessage(String.format(Locale.US, "Primes checked: %d\nNumbers tested: %d\nTest duration: %.0f ms\n\nCompare results on the same phone under similar temperature and battery conditions. This is not an FPS measurement.", primes, candidate - 2, elapsed))
+                    .setPositiveButton("OK", null).show()
+            }
+        }
+    }
+
     private fun refreshStats() {
         try {
             val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
@@ -182,33 +369,25 @@ class MainActivity : Activity() {
                         Toast.makeText(this, "No apps selected.", Toast.LENGTH_SHORT).show()
                         return@setPositiveButton
                     }
-
                     val before = readAvailableRam()
                     val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
                     var requested = 0
                     chosen.forEach { index ->
-                        try {
-                            manager.killBackgroundProcesses(apps[index].packageName)
-                            requested++
-                        } catch (_: Exception) { }
+                        try { manager.killBackgroundProcesses(apps[index].packageName); requested++ }
+                        catch (_: Exception) { }
                     }
                     android.os.Handler(mainLooper).postDelayed({
                         val after = readAvailableRam()
                         refreshStats()
                         val difference = (after - before) / 1048576.0
-                        val result = if (difference >= 0) {
+                        val result = if (difference >= 0)
                             String.format(Locale.US, "Cleanup requested for %d apps. Available RAM changed by +%.0f MB.", requested, difference)
-                        } else {
-                            String.format(Locale.US, "Cleanup requested for %d apps. Available RAM changed by %.0f MB.", requested, difference)
-                        }
-                        AlertDialog.Builder(this)
-                            .setTitle("Cleanup finished")
-                            .setMessage(result + "\\n\\nAndroid may restart apps when needed. RAM readings can fluctuate, and this does not guarantee higher FPS.")
-                            .setPositiveButton("OK", null)
-                            .show()
+                        else String.format(Locale.US, "Cleanup requested for %d apps. Available RAM changed by %.0f MB.", requested, difference)
+                        AlertDialog.Builder(this).setTitle("Cleanup finished")
+                            .setMessage(result + "\n\nAndroid may restart apps when needed. RAM readings can fluctuate, and this does not guarantee higher FPS.")
+                            .setPositiveButton("OK", null).show()
                     }, 1200)
-                }
-                .show()
+                }.show()
         } catch (error: Exception) {
             Toast.makeText(this, "Could not scan apps: " + (error.message ?: "unknown error"), Toast.LENGTH_LONG).show()
         }
@@ -223,8 +402,8 @@ class MainActivity : Activity() {
 
     private fun launchCodm() {
         val packages = listOf("com.activision.callofduty.shooter", "com.garena.game.codm", "com.vng.codmvn")
-        val found = packages.firstNotNullOfOrNull { packageName ->
-            try { packageManager.getLaunchIntentForPackage(packageName) } catch (_: Exception) { null }
+        val found = packages.firstNotNullOfOrNull { pkg ->
+            try { packageManager.getLaunchIntentForPackage(pkg) } catch (_: Exception) { null }
         }
         if (found != null) startActivity(found) else Toast.makeText(this, "CODM not found. Install the game first.", Toast.LENGTH_LONG).show()
     }
