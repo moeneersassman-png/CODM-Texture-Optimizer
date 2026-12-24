@@ -195,6 +195,51 @@ class MainActivity : Activity() {
             }.setNegativeButton("Cancel", null).show()
     }
 
+    private fun showTouchTest() {
+        val pad = TextView(this).apply {
+            gravity = Gravity.CENTER
+            setTextColor(cyan)
+            textSize = 20f
+            setBackgroundColor(panel)
+            text = "Swipe continuously here\n\nWaiting for touch"
+        }
+        val samples = java.util.ArrayDeque<Long>()
+        pad.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    samples.clear()
+                    samples.addLast(event.eventTime)
+                    pad.text = "Keep swiping"
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    for (i in 0 until event.historySize) samples.addLast(event.getHistoricalEventTime(i))
+                    samples.addLast(event.eventTime)
+                    val now = event.eventTime
+                    while (samples.isNotEmpty() && samples.peekFirst() < now - 1000L) samples.removeFirst()
+                    val span = if (samples.size > 1) now - samples.peekFirst() else 0L
+                    val rate = if (span >= 250L) (samples.size - 1) * 1000.0 / span else 0.0
+                    pad.text = if (span >= 250L) String.format(Locale.US, "%.0f samples/s\\nSwipe continuously", rate) else "Keep swiping"
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    samples.clear()
+                    pad.append("\\nLifted")
+                }
+            }
+            true
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(8))
+        }
+        container.addView(pad, LinearLayout.LayoutParams(-1, dp(220)))
+        container.addView(TextView(this).apply {
+            text = "Measures Android-delivered movement samples in this app, including historical samples. Not the hardware maximum or CODM's touch rate. No system setting is changed."
+            setTextColor(muted); textSize = 13f; setPadding(0, dp(12), 0, 0)
+        })
+        AlertDialog.Builder(this).setTitle("Touch response test").setView(container)
+            .setPositiveButton("DONE", null).show()
+    }
+
     private fun showStretchSlider(service: IDisplayService, status: String, width: Int, height: Int) {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -537,6 +582,7 @@ class MainActivity : Activity() {
         text("DISPLAY PROFILES", 12, muted, true, 18)
         button("SELECT DISPLAY PROFILE") { withDisplayService { showDisplayProfiles(it) } }
         button("RESTORE ORIGINAL DISPLAY") { withDisplayService { restoreDisplay(it) } }
+        button("TOUCH RESPONSE TEST") { showTouchTest() }
         text("GAME TOOLS", 12, muted, true, 18)
         button("LAUNCH CALL OF DUTY: MOBILE") { launchCodm() }
         button("OPEN CODM APP SETTINGS") { openCodmSettings() }
