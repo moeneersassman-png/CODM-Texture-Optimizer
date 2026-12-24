@@ -158,7 +158,7 @@ class MainActivity : Activity() {
             "90% resolution (same aspect ratio)",
             "80% resolution (same aspect ratio)",
             "70% resolution (same aspect ratio)",
-            "16:9 stretch test (system display)",
+            "STRETCH MULTIPLIER SLIDER",
             "18:9 stretch test (system display)",
             "20:9 stretch test (system display)",
             "CUSTOM STRETCH WIDTH × HEIGHT",
@@ -173,7 +173,8 @@ class MainActivity : Activity() {
                         val w = (width * factor).toInt() / 2 * 2
                         applyDisplay(service, w, h, status)
                     }
-                    in 3..5 -> {
+                    3 -> showStretchSlider(service, status, width, height)
+                    in 4..5 -> {
                         val factor = .8
                         val h = (height * factor).toInt() / 2 * 2
                         val landscapeDenominator = listOf(16, 18, 20)[which - 3]
@@ -192,6 +193,57 @@ class MainActivity : Activity() {
                     }
                 }
             }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showStretchSlider(service: IDisplayService, status: String, width: Int, height: Int) {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(8))
+        }
+        val multiplier = TextView(this).apply { textSize = 26f; setTextColor(cyan); gravity = Gravity.CENTER }
+        val resolution = TextView(this).apply { textSize = 14f; setTextColor(white); gravity = Gravity.CENTER }
+        root.addView(multiplier)
+        root.addView(resolution)
+        val seek = android.widget.SeekBar(this).apply { max = 99; progress = 47 }
+        root.addView(seek)
+        fun target(): Pair<Int, Int> {
+            val factor = 1.0 + seek.progress / 100.0
+            val shortSide = (kotlin.math.min(width, height) / factor).toInt().coerceAtLeast(480)
+            val even = shortSide / 2 * 2
+            return if (width <= height) Pair(even, height) else Pair(width, even)
+        }
+        fun refresh() {
+            val factor = 1.0 + seek.progress / 100.0
+            val (w, h) = target()
+            multiplier.text = String.format(Locale.US, "%.2f×", factor)
+            resolution.text = "${width} × ${height}  →  ${w} × ${h}"
+        }
+        seek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) { refresh() }
+            override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
+        })
+        val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (p in listOf(10, 17, 31, 50, 99)) {
+            presets.addView(TextView(this).apply {
+                text = String.format(Locale.US, "%.2f×", 1.0 + p / 100.0)
+                textSize = 12f; setTextColor(cyan); gravity = Gravity.CENTER
+                setOnClickListener { seek.progress = p }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        }
+        root.addView(presets)
+        root.addView(TextView(this).apply {
+            text = "Experimental system-wide display size. EMUI may letterbox instead of stretching. Restore if the screen becomes hard to use."
+            textSize = 12f; setTextColor(muted); setPadding(0, dp(10), 0, 0)
+        })
+        refresh()
+        AlertDialog.Builder(this).setTitle("Stretch multiplier")
+            .setView(root)
+            .setPositiveButton("APPLY") { _, _ ->
+                val (w, h) = target()
+                applyDisplay(service, w, h, status)
+            }
+            .setNegativeButton("CANCEL", null).show()
     }
 
     private fun showCustomDisplayProfile(service: IDisplayService, status: String, currentWidth: Int, currentHeight: Int) {
