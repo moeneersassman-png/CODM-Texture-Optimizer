@@ -54,6 +54,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
         window.statusBarColor = bg
         window.navigationBarColor = bg
         window.decorView.systemUiVisibility = 0
@@ -78,8 +79,73 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         thermalHandler.removeCallbacks(cpuRefreshTask)
+        footstepEq?.release()
+        footstepEq = null
+        rikka.shizuku.Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
         worker.shutdownNow()
         super.onDestroy()
+    }
+
+    private var footstepEq: android.media.audiofx.Equalizer? = null
+
+    private val shizukuPermissionListener = rikka.shizuku.Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode == 420) {
+            Toast.makeText(this, if (grantResult == android.content.pm.PackageManager.PERMISSION_GRANTED) "Shizuku authorized" else "Permission denied", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun authorizeShizuku() {
+        try {
+            if (!rikka.shizuku.Shizuku.pingBinder()) {
+                Toast.makeText(this, "Start Shizuku first, then return here.", Toast.LENGTH_LONG).show()
+                return
+            }
+            if (rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                Toast.makeText(this, "Shizuku connected and authorized", Toast.LENGTH_LONG).show()
+            } else {
+                rikka.shizuku.Shizuku.requestPermission(420)
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "Shizuku unavailable: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun toggleFootstepEq() {
+        if (footstepEq != null) {
+            footstepEq?.release()
+            footstepEq = null
+            Toast.makeText(this, "EQ off", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            // Session 0 is a deprecated global effect; support varies by device and audio route.
+            val eq = android.media.audiofx.Equalizer(0, 0)
+            try {
+                val range = eq.bandLevelRange
+                for (i in 0 until eq.numberOfBands.toInt()) {
+                    val band = i.toShort()
+                    val hz = eq.getCenterFreq(band) / 1000
+                    val gain = when {
+                        hz < 100 -> -400
+                        hz < 300 -> -250
+                        hz < 1000 -> 0
+                        hz < 2000 -> 150
+                        hz < 6000 -> 300
+                        hz < 12000 -> 150
+                        else -> 0
+                    }
+                    eq.setBandLevel(band, gain.coerceIn(range[0].toInt(), range[1].toInt()).toShort())
+                }
+                eq.enabled = true
+                footstepEq = eq
+                Toast.makeText(this, "Footstep EQ enabled if supported by your audio route", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                eq.release()
+                throw e
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "EQ unavailable: ${e.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun showStartupError(error: Throwable) {
@@ -166,6 +232,9 @@ class MainActivity : Activity() {
         })
         content.addView(ramNote)
         button("SCAN & CLEAN SELECTED APPS") { showRamCleaner() }
+        text("SHIZUKU & AUDIO", 12, muted, true, 18)
+        button("CHECK / AUTHORIZE SHIZUKU") { authorizeShizuku() }
+        button("FOOTSTEP EQ ON / OFF") { toggleFootstepEq() }
         text("GAME TOOLS", 12, muted, true, 18)
         button("LAUNCH CALL OF DUTY: MOBILE") { launchCodm() }
         button("OPEN CODM APP SETTINGS") { openCodmSettings() }
