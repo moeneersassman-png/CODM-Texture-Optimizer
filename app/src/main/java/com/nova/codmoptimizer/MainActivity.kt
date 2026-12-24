@@ -154,22 +154,39 @@ class MainActivity : Activity() {
         }
         val width = match.groupValues[1].toInt()
         val height = match.groupValues[2].toInt()
-        val labels = arrayOf("90% resolution (same aspect ratio)", "80% resolution (same aspect ratio)", "70% resolution (same aspect ratio)", "16:9 display shape (80% height)", "CUSTOM WIDTH × HEIGHT", "APPLY SAVED CUSTOM PROFILE")
-        AlertDialog.Builder(this).setTitle("Display profiles (system-wide)")
+        val labels = arrayOf(
+            "90% resolution (same aspect ratio)",
+            "80% resolution (same aspect ratio)",
+            "70% resolution (same aspect ratio)",
+            "16:9 stretch test (system display)",
+            "18:9 stretch test (system display)",
+            "20:9 stretch test (system display)",
+            "CUSTOM STRETCH WIDTH × HEIGHT",
+            "APPLY SAVED CUSTOM PROFILE"
+        )
+        AlertDialog.Builder(this).setTitle("Display & stretch resolution")
+            .setMessage("Experimental system-wide display profiles. These can change how CODM fits the screen, but cannot force CODM's camera FOV or guarantee wider character rendering. Test carefully; restore if cropped.")
             .setItems(labels) { _, which ->
                 when (which) {
-                    in 0..3 -> {
-                        val factor = listOf(.9, .8, .7, .8)[which]
+                    in 0..2 -> {
+                        val factor = listOf(.9, .8, .7)[which]
                         val h = (height * factor).toInt() / 2 * 2
-                        val w = (if (which == 3) h * 9 / 16 else width * factor).toInt() / 2 * 2
+                        val w = (width * factor).toInt() / 2 * 2
                         applyDisplay(service, w, h, status)
                     }
-                    4 -> showCustomDisplayProfile(service, status, width, height)
-                    5 -> {
+                    in 3..5 -> {
+                        val factor = .8
+                        val h = (height * factor).toInt() / 2 * 2
+                        val landscapeDenominator = listOf(16, 18, 20)[which - 3]
+                        val w = (h * 9 / landscapeDenominator).toInt() / 2 * 2
+                        applyDisplay(service, w, h, status)
+                    }
+                    6 -> showCustomDisplayProfile(service, status, width, height)
+                    7 -> {
                         val savedWidth = displayPrefs.getInt("custom_width", 0)
                         val savedHeight = displayPrefs.getInt("custom_height", 0)
                         if (savedWidth <= 0 || savedHeight <= 0) {
-                            Toast.makeText(this, "No saved custom profile yet. Choose CUSTOM WIDTH × HEIGHT first.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, "No saved custom profile yet. Choose CUSTOM STRETCH WIDTH × HEIGHT first.", Toast.LENGTH_LONG).show()
                         } else {
                             applyDisplay(service, savedWidth, savedHeight, status)
                         }
@@ -398,7 +415,7 @@ class MainActivity : Activity() {
         setContentView(scroll)
         text("NOVA PERFORMANCE LAB", 12, cyan, true, 2)
         text("CODM OPTIMIZER", 27, white, true, 2)
-        text("VERSION 1.3  •  SNAPDRAGON 680", 11, muted, true, 18)
+        text("VERSION 1.5  •  SNAPDRAGON 680", 11, muted, true, 18)
         val hero = card()
         hero.addView(TextView(this).apply { text = "GAMING STATUS"; setTextColor(muted); textSize = 11f; letterSpacing = .12f })
         hero.addView(TextView(this).apply { text = "READY TO PLAY"; setTextColor(cyan); textSize = 23f; setTypeface(null, 1); setPadding(0, dp(7), 0, dp(4)) })
