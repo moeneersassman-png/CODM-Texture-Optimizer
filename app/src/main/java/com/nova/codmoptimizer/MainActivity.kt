@@ -18,6 +18,8 @@ import android.os.StatFs
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
+import android.widget.EditText
+import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -135,7 +137,7 @@ class MainActivity : Activity() {
         }
         val width = match.groupValues[1].toInt()
         val height = match.groupValues[2].toInt()
-        val labels = arrayOf("90% resolution (same aspect ratio)", "80% resolution (same aspect ratio)", "70% resolution (same aspect ratio)", "16:9 display shape (80% height)")
+        val labels = arrayOf("90% resolution (same aspect ratio)", "80% resolution (same aspect ratio)", "70% resolution (same aspect ratio)", "16:9 display shape (80% height)", "CUSTOM WIDTH × HEIGHT", "APPLY SAVED CUSTOM PROFILE")
         AlertDialog.Builder(this).setTitle("Display profiles")
             .setMessage("System-wide display size. May not change CODM rendering or FPS. Save work first. You can restore the previous size.")
             .setItems(labels) { _, which ->
@@ -143,7 +145,74 @@ class MainActivity : Activity() {
                 val h = (height * factor).toInt() / 2 * 2
                 val w = (if (which == 3) h * 9 / 16 else width * factor).toInt() / 2 * 2
                 applyDisplay(service, w, h, status)
+                4 -> { showCustomDisplayProfile(service, status, width, height); return@setItems }
+                5 -> {
+                    val savedWidth = displayPrefs.getInt("custom_width", 0)
+                    val savedHeight = displayPrefs.getInt("custom_height", 0)
+                    if (savedWidth <= 0 || savedHeight <= 0) {
+                        Toast.makeText(this, "No saved custom profile yet. Choose CUSTOM WIDTH × HEIGHT first.", Toast.LENGTH_LONG).show()
+                    } else {
+                        applyDisplay(service, savedWidth, savedHeight, status)
+                    }
+                    return@setItems
+                }
             }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showCustomDisplayProfile(service: IDisplayService, status: String, currentWidth: Int, currentHeight: Int) {
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        val widthInput = EditText(this).apply {
+            hint = "Width in pixels"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            setText(displayPrefs.getInt("custom_width", currentWidth).toString())
+        }
+        val heightInput = EditText(this).apply {
+            hint = "Height in pixels"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            setText(displayPrefs.getInt("custom_height", currentHeight).toString())
+        }
+        fields.addView(TextView(this).apply { text = "WIDTH"; setTextColor(muted); textSize = 11f })
+        fields.addView(widthInput)
+        fields.addView(TextView(this).apply { text = "HEIGHT"; setTextColor(muted); textSize = 11f; setPadding(0, dp(10), 0, 0) })
+        fields.addView(heightInput)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("CUSTOM STRETCH RESOLUTION")
+            .setMessage("Enter width and height in pixels. Use even values between 480 and 4096. This changes Android's system-wide display size, not CODM files.")
+            .setView(fields)
+            .setPositiveButton("SAVE & APPLY", null)
+            .setNeutralButton("SAVE ONLY", null)
+            .setNegativeButton("CANCEL", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val w = widthInput.text.toString().toIntOrNull()
+                val h = heightInput.text.toString().toIntOrNull()
+                if (w == null || h == null || w !in 480..4096 || h !in 480..4096 || w % 2 != 0 || h % 2 != 0) {
+                    Toast.makeText(this, "Enter even pixel values from 480 to 4096.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                displayPrefs.edit().putInt("custom_width", w).putInt("custom_height", h).apply()
+                dialog.dismiss()
+                applyDisplay(service, w, h, status)
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val w = widthInput.text.toString().toIntOrNull()
+                val h = heightInput.text.toString().toIntOrNull()
+                if (w == null || h == null || w !in 480..4096 || h !in 480..4096 || w % 2 != 0 || h % 2 != 0) {
+                    Toast.makeText(this, "Enter even pixel values from 480 to 4096.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                displayPrefs.edit().putInt("custom_width", w).putInt("custom_height", h).apply()
+                Toast.makeText(this, "Custom profile saved: ${w}x${h}", Toast.LENGTH_LONG).show()
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     private fun applyDisplay(service: IDisplayService, w: Int, h: Int, status: String) {
@@ -309,7 +378,7 @@ class MainActivity : Activity() {
         setContentView(scroll)
         text("NOVA PERFORMANCE LAB", 12, cyan, true, 2)
         text("CODM OPTIMIZER", 27, white, true, 2)
-        text("VERSION 1.1  •  SNAPDRAGON 680", 11, muted, true, 18)
+        text("VERSION 1.3  •  SNAPDRAGON 680", 11, muted, true, 18)
         val hero = card()
         hero.addView(TextView(this).apply { text = "GAMING STATUS"; setTextColor(muted); textSize = 11f; letterSpacing = .12f })
         hero.addView(TextView(this).apply { text = "READY TO PLAY"; setTextColor(cyan); textSize = 23f; setTypeface(null, 1); setPadding(0, dp(7), 0, dp(4)) })
