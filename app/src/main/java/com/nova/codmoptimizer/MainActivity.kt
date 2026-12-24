@@ -200,41 +200,91 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun toggleFootstepEq() {
-        if (footstepEq != null) {
-            footstepEq?.release()
-            footstepEq = null
-            Toast.makeText(this, "EQ off", Toast.LENGTH_SHORT).show()
-            return
-        }
+    private fun showFootstepEqPanel() {
         try {
-            // Session 0 is a deprecated global effect; support varies by device and audio route.
-            val eq = android.media.audiofx.Equalizer(0, 0)
-            try {
-                val range = eq.bandLevelRange
-                for (i in 0 until eq.numberOfBands.toInt()) {
-                    val band = i.toShort()
-                    val hz = eq.getCenterFreq(band) / 1000
+            val eq = footstepEq ?: android.media.audiofx.Equalizer(0, 0).also { footstepEq = it }
+            val range = eq.bandLevelRange
+            val minLevel = range[0].toInt()
+            val maxLevel = range[1].toInt()
+            val root = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(8), dp(20), dp(8))
+            }
+            val frequencies = (0 until eq.numberOfBands.toInt()).map { eq.getCenterFreq(it.toShort()) / 1000 }
+            fun applyFootstepPreset() {
+                for (i in frequencies.indices) {
+                    val hz = frequencies[i]
                     val gain = when {
-                        hz < 100 -> -400
-                        hz < 300 -> -250
+                        hz < 100 -> -500
+                        hz < 300 -> -300
                         hz < 1000 -> 0
-                        hz < 2000 -> 150
-                        hz < 6000 -> 300
-                        hz < 12000 -> 150
+                        hz < 2000 -> 200
+                        hz < 6000 -> 400
+                        hz < 12000 -> 200
                         else -> 0
                     }
-                    eq.setBandLevel(band, gain.coerceIn(range[0].toInt(), range[1].toInt()).toShort())
+                    eq.setBandLevel(i.toShort(), gain.coerceIn(minLevel, maxLevel).toShort())
                 }
                 eq.enabled = true
-                footstepEq = eq
-                Toast.makeText(this, "Footstep EQ enabled if supported by your audio route", Toast.LENGTH_LONG).show()
-            } catch (e: Exception) {
-                eq.release()
-                throw e
             }
+            val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            root.addView(presetRow)
+            val footstep = TextView(this).apply {
+                text = "FOOTSTEPS"
+                setTextColor(cyan); textSize = 11f; setPadding(dp(8), dp(12), dp(8), dp(12))
+                isClickable = true
+                setOnClickListener { applyFootstepPreset(); Toast.makeText(this@MainActivity, "Footstep preset applied", Toast.LENGTH_SHORT).show() }
+            }
+            val flat = TextView(this).apply {
+                text = "FLAT"
+                setTextColor(cyan); textSize = 11f; setPadding(dp(8), dp(12), dp(8), dp(12))
+                isClickable = true
+                setOnClickListener {
+                    for (i in frequencies.indices) eq.setBandLevel(i.toShort(), 0.coerceIn(minLevel, maxLevel).toShort())
+                    eq.enabled = true
+                }
+            }
+            presetRow.addView(footstep, LinearLayout.LayoutParams(0, -2, 1f))
+            presetRow.addView(flat, LinearLayout.LayoutParams(0, -2, 1f))
+            if (!eq.enabled) applyFootstepPreset()
+            for (i in frequencies.indices) {
+                val label = TextView(this).apply {
+                    text = "${frequencies[i]} Hz  •  ${"%.1f".format(Locale.US, eq.getBandLevel(i.toShort()) / 100.0)} dB"
+                    setTextColor(white); textSize = 12f; setPadding(0, dp(10), 0, 0)
+                }
+                val seek = android.widget.SeekBar(this).apply {
+                    max = (maxLevel - minLevel).coerceAtLeast(1)
+                    progress = (eq.getBandLevel(i.toShort()).toInt() - minLevel).coerceIn(0, this.max)
+                    setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                            val level = progress + minLevel
+                            try {
+                                eq.setBandLevel(i.toShort(), level.coerceIn(minLevel, maxLevel).toShort())
+                                label.text = "${frequencies[i]} Hz  •  ${"%.1f".format(Locale.US, level / 100.0)} dB"
+                                eq.enabled = true
+                            } catch (_: Exception) { }
+                        }
+                        override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
+                        override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
+                    })
+                }
+                root.addView(label)
+                root.addView(seek)
+            }
+            AlertDialog.Builder(this)
+                .setTitle("FOOTSTEP EQ STUDIO")
+                .setMessage("Adjust the available hardware bands. Start gently; excessive boosts can distort audio. Effect support depends on Huawei's audio route.")
+                .setView(root)
+                .setPositiveButton("DONE", null)
+                .setNeutralButton("TURN EQ OFF") { _, _ ->
+                    eq.enabled = false
+                    Toast.makeText(this, "EQ disabled", Toast.LENGTH_SHORT).show()
+                }
+                .show()
         } catch (e: Exception) {
-            Toast.makeText(this, "EQ unavailable: ${e.message}", Toast.LENGTH_LONG).show()
+            footstepEq?.release()
+            footstepEq = null
+            Toast.makeText(this, "EQ unavailable on this audio route: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -324,7 +374,7 @@ class MainActivity : Activity() {
         button("SCAN & CLEAN SELECTED APPS") { showRamCleaner() }
         text("SHIZUKU & AUDIO", 12, muted, true, 18)
         button("CHECK / AUTHORIZE SHIZUKU") { authorizeShizuku() }
-        button("FOOTSTEP EQ ON / OFF") { toggleFootstepEq() }
+        button("OPEN FOOTSTEP EQ STUDIO") { showFootstepEqPanel() }
         text("DISPLAY PROFILES", 12, muted, true, 18)
         button("SELECT DISPLAY PROFILE") { withDisplayService { showDisplayProfiles(it) } }
         button("RESTORE ORIGINAL DISPLAY") { withDisplayService { restoreDisplay(it) } }
