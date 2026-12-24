@@ -253,9 +253,15 @@ class MainActivity : Activity() {
         root.addView(seek)
         fun target(): Pair<Int, Int> {
             val factor = 1.0 + seek.progress / 100.0
-            val shortSide = (kotlin.math.min(width, height) / factor).toInt().coerceAtLeast(480)
-            val even = shortSide / 2 * 2
-            return if (width <= height) Pair(even, height) else Pair(width, even)
+            // Keep the short physical side unchanged and reduce the long side,
+            // matching the demonstrated 3168x1440 -> 2155x1440 calculation.
+            return if (width <= height) {
+                val newLongSide = ((height / factor).toInt().coerceAtLeast(480) / 2) * 2
+                Pair(width, newLongSide)
+            } else {
+                val newLongSide = ((width / factor).toInt().coerceAtLeast(480) / 2) * 2
+                Pair(newLongSide, height)
+            }
         }
         fun refresh() {
             val factor = 1.0 + seek.progress / 100.0
