@@ -94,6 +94,96 @@ class MainActivity : Activity() {
         }
     }
 
+    private var displayService: IDisplayService? = null
+    private var displayConnection: android.content.ServiceConnection? = null
+    private val displayPrefs get() = getSharedPreferences("display_profiles", MODE_PRIVATE)
+
+    private fun withDisplayService(action: (IDisplayService) -> Unit) {
+        displayService?.let { if (it.asBinder().isBinderAlive) { action(it); return } }
+        try {
+            if (!rikka.shizuku.Shizuku.pingBinder() ||
+                rikka.shizuku.Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                authorizeShizuku()
+                return
+            }
+            val args = rikka.shizuku.Shizuku.UserServiceArgs(
+                android.content.ComponentName(this, DisplayService::class.java)
+            ).daemon(false).processNameSuffix("display").debuggable(false).version(1)
+            val connection = object : android.content.ServiceConnection {
+                override fun onServiceConnected(name: android.content.ComponentName?, binder: android.os.IBinder?) {
+                    val service = IDisplayService.Stub.asInterface(binder)
+                    displayService = service
+                    if (service != null) runOnUiThread { try { action(service) } catch (e: Exception) {
+                        Toast.makeText(this@MainActivity, "Display service: ${e.message}", Toast.LENGTH_LONG).show()
+                    } }
+                }
+                override fun onServiceDisconnected(name: android.content.ComponentName?) { displayService = null }
+            }
+            displayConnection = connection
+            rikka.shizuku.Shizuku.bindUserService(args, connection)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Display service unavailable: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showDisplayProfiles(service: IDisplayService) {
+        val status = service.size
+        val match = Regex("Physical size:\\s*(\\d+)x(\\d+)").find(status)
+        if (match == null) {
+            Toast.makeText(this, "Cannot read display size: $status", Toast.LENGTH_LONG).show()
+            return
+        }
+        val width = match.groupValues[1].toInt()
+        val height = match.groupValues[2].toInt()
+        val labels = arrayOf("90% resolution (same aspect ratio)", "80% resolution (same aspect ratio)", "70% resolution (same aspect ratio)", "16:9 display shape (80% height)")
+        AlertDialog.Builder(this).setTitle("Display profiles")
+            .setMessage("System-wide display size. May not change CODM rendering or FPS. Save work first. You can restore the previous size.")
+            .setItems(labels) { _, which ->
+                val factor = listOf(.9, .8, .7, .8)[which]
+                val h = (height * factor).toInt() / 2 * 2
+                val w = (if (which == 3) h * 9 / 16 else width * factor).toInt() / 2 * 2
+                applyDisplay(service, w, h, status)
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun applyDisplay(service: IDisplayService, w: Int, h: Int, status: String) {
+        if (!displayPrefs.contains("original")) {
+            val override = Regex("Override size:\\s*(\\d+x\\d+)").find(status)?.groupValues?.get(1) ?: "reset"
+            displayPrefs.edit().putString("original", override).commit()
+        }
+        val result = service.setSize(w, h)
+        if (result.startsWith("ERROR")) {
+            Toast.makeText(this, result, Toast.LENGTH_LONG).show()
+            return
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Keep display size?")
+            .setMessage("New size: ${w}x${h}. Restore automatically in 15 seconds unless you keep it.")
+            .setCancelable(false)
+            .setPositiveButton("KEEP", null)
+            .setNegativeButton("RESTORE") { _, _ -> restoreDisplay(service) }.create()
+        dialog.show()
+        thermalHandler.postDelayed({
+            if (dialog.isShowing) {
+                try { restoreDisplay(service) } catch (_: Exception) { }
+                dialog.dismiss()
+            }
+        }, 15000)
+    }
+
+    private fun restoreDisplay(service: IDisplayService) {
+        val original = displayPrefs.getString("original", null)
+        if (original == null) {
+            Toast.makeText(this, "No saved display size.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val parts = original.split("x")
+        val result = if (original == "reset") service.resetSize()
+            else if (parts.size == 2) service.setSize(parts[0].toInt(), parts[1].toInt())
+            else "ERROR: invalid saved size"
+        if (!result.startsWith("ERROR")) displayPrefs.edit().remove("original").apply()
+        Toast.makeText(this, if (result.startsWith("ERROR")) result else "Original display restored", Toast.LENGTH_LONG).show()
+    }
+
     private fun authorizeShizuku() {
         try {
             if (!rikka.shizuku.Shizuku.pingBinder()) {
@@ -235,6 +325,9 @@ class MainActivity : Activity() {
         text("SHIZUKU & AUDIO", 12, muted, true, 18)
         button("CHECK / AUTHORIZE SHIZUKU") { authorizeShizuku() }
         button("FOOTSTEP EQ ON / OFF") { toggleFootstepEq() }
+        text("DISPLAY PROFILES", 12, muted, true, 18)
+        button("SELECT DISPLAY PROFILE") { withDisplayService { showDisplayProfiles(it) } }
+        button("RESTORE ORIGINAL DISPLAY") { withDisplayService { restoreDisplay(it) } }
         text("GAME TOOLS", 12, muted, true, 18)
         button("LAUNCH CALL OF DUTY: MOBILE") { launchCodm() }
         button("OPEN CODM APP SETTINGS") { openCodmSettings() }
