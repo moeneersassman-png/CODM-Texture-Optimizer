@@ -141,20 +141,23 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Display profiles")
             .setMessage("System-wide display size. May not change CODM rendering or FPS. Save work first. You can restore the previous size.")
             .setItems(labels) { _, which ->
-                val factor = listOf(.9, .8, .7, .8)[which]
-                val h = (height * factor).toInt() / 2 * 2
-                val w = (if (which == 3) h * 9 / 16 else width * factor).toInt() / 2 * 2
-                applyDisplay(service, w, h, status)
-                4 -> { showCustomDisplayProfile(service, status, width, height); return@setItems }
-                5 -> {
-                    val savedWidth = displayPrefs.getInt("custom_width", 0)
-                    val savedHeight = displayPrefs.getInt("custom_height", 0)
-                    if (savedWidth <= 0 || savedHeight <= 0) {
-                        Toast.makeText(this, "No saved custom profile yet. Choose CUSTOM WIDTH × HEIGHT first.", Toast.LENGTH_LONG).show()
-                    } else {
-                        applyDisplay(service, savedWidth, savedHeight, status)
+                when (which) {
+                    in 0..3 -> {
+                        val factor = listOf(.9, .8, .7, .8)[which]
+                        val h = (height * factor).toInt() / 2 * 2
+                        val w = (if (which == 3) h * 9 / 16 else width * factor).toInt() / 2 * 2
+                        applyDisplay(service, w, h, status)
                     }
-                    return@setItems
+                    4 -> showCustomDisplayProfile(service, status, width, height)
+                    5 -> {
+                        val savedWidth = displayPrefs.getInt("custom_width", 0)
+                        val savedHeight = displayPrefs.getInt("custom_height", 0)
+                        if (savedWidth <= 0 || savedHeight <= 0) {
+                            Toast.makeText(this, "No saved custom profile yet. Choose CUSTOM WIDTH × HEIGHT first.", Toast.LENGTH_LONG).show()
+                        } else {
+                            applyDisplay(service, savedWidth, savedHeight, status)
+                        }
+                    }
                 }
             }.setNegativeButton("Cancel", null).show()
     }
