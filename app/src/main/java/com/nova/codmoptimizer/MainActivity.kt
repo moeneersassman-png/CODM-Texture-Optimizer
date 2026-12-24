@@ -138,8 +138,7 @@ class MainActivity : Activity() {
         val width = match.groupValues[1].toInt()
         val height = match.groupValues[2].toInt()
         val labels = arrayOf("90% resolution (same aspect ratio)", "80% resolution (same aspect ratio)", "70% resolution (same aspect ratio)", "16:9 display shape (80% height)", "CUSTOM WIDTH × HEIGHT", "APPLY SAVED CUSTOM PROFILE")
-        AlertDialog.Builder(this).setTitle("Display profiles")
-            .setMessage("System-wide display size. May not change CODM rendering or FPS. Save work first. You can restore the previous size.")
+        AlertDialog.Builder(this).setTitle("Display profiles (system-wide)")
             .setItems(labels) { _, which ->
                 when (which) {
                     in 0..3 -> {
