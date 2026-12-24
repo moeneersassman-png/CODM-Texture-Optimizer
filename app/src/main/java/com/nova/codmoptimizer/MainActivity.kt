@@ -89,6 +89,23 @@ class MainActivity : Activity() {
     }
 
     private var footstepEq: android.media.audiofx.Equalizer? = null
+    private var eqToggleButton: TextView? = null
+
+    private fun updateEqToggleLabel() {
+        val enabled = try { footstepEq?.enabled == true } catch (_: Exception) { false }
+        eqToggleButton?.text = if (enabled) "FOOTSTEP EQ: ON  •  TAP TO TURN OFF" else "FOOTSTEP EQ: OFF  •  TAP TO TURN ON"
+    }
+
+    private fun toggleFootstepEq() {
+        try {
+            val eq = footstepEq ?: android.media.audiofx.Equalizer(0, 0).also { footstepEq = it }
+            eq.enabled = !eq.enabled
+            updateEqToggleLabel()
+            Toast.makeText(this, if (eq.enabled) "Footstep EQ enabled" else "Footstep EQ disabled", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "EQ unavailable on this audio route: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private val shizukuPermissionListener = rikka.shizuku.Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == 420) {
@@ -349,6 +366,7 @@ class MainActivity : Activity() {
                 .setPositiveButton("DONE", null)
                 .setNeutralButton("TURN EQ OFF") { _, _ ->
                     eq.enabled = false
+                    updateEqToggleLabel()
                     Toast.makeText(this, "EQ disabled", Toast.LENGTH_SHORT).show()
                 }
                 .show()
@@ -446,6 +464,8 @@ class MainActivity : Activity() {
         text("SHIZUKU & AUDIO", 12, muted, true, 18)
         button("CHECK / AUTHORIZE SHIZUKU") { authorizeShizuku() }
         button("OPEN FOOTSTEP EQ STUDIO") { showFootstepEqPanel() }
+        eqToggleButton = button("FOOTSTEP EQ: OFF  •  TAP TO TURN ON") { toggleFootstepEq() }
+        updateEqToggleLabel()
         text("DISPLAY PROFILES", 12, muted, true, 18)
         button("SELECT DISPLAY PROFILE") { withDisplayService { showDisplayProfiles(it) } }
         button("RESTORE ORIGINAL DISPLAY") { withDisplayService { restoreDisplay(it) } }
@@ -498,13 +518,14 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun button(label: String, action: () -> Unit) {
+    private fun button(label: String, action: () -> Unit): TextView {
         val view = TextView(this).apply {
             text = label; textSize = 13f; setTextColor(white); setTypeface(null, 1); gravity = Gravity.CENTER
             setPadding(dp(14), dp(16), dp(14), dp(16)); setBackgroundColor(Color.rgb(20, 48, 72)); isClickable = true; isFocusable = true
             setOnClickListener { action() }
         }
         val lp = LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(8); content.addView(view, lp)
+        return view
     }
 
     private fun toggleGamingMode() {
