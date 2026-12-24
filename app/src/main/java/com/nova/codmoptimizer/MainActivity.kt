@@ -165,7 +165,6 @@ class MainActivity : Activity() {
             "APPLY SAVED CUSTOM PROFILE"
         )
         AlertDialog.Builder(this).setTitle("Display & stretch resolution")
-            .setMessage("Experimental system-wide display profiles. These can change how CODM fits the screen, but cannot force CODM's camera FOV or guarantee wider character rendering. Test carefully; restore if cropped.")
             .setItems(labels) { _, which ->
                 when (which) {
                     in 0..2 -> {
