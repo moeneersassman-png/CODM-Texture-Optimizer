@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -197,6 +198,41 @@ class MainActivity : Activity() {
                     }
                 }
             }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun activateBluetoothStereoMode() {
+        try {
+            val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            // Ask Android to leave Bluetooth call audio mode. This is best-effort:
+            // Discord/GBox can request headset communication audio again.
+            audio.stopBluetoothSco()
+            audio.isBluetoothScoOn = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audio.clearCommunicationDevice()
+            }
+            audio.mode = AudioManager.MODE_NORMAL
+            Toast.makeText(this, "Requested normal Bluetooth media audio", Toast.LENGTH_LONG).show()
+            AlertDialog.Builder(this)
+                .setTitle("Bluetooth stereo + phone mic")
+                .setMessage(
+                    "1. Open your paired Bluetooth headset settings.\n\n" +
+                    "2. Turn OFF “Phone calls” / “Calls” if that option is available.\n" +
+                    "3. Keep “Media audio” ON.\n\n" +
+                    "4. In Discord, allow microphone access and use the phone microphone / Default input if offered.\n\n" +
+                    "Then join voice chat and test CODM. If Discord or GBox re-enables headset call audio, Android may switch back to mono. This app cannot force another app's microphone choice or override every headset's Bluetooth profile."
+                )
+                .setPositiveButton("OPEN BLUETOOTH SETTINGS") { _, _ ->
+                    try {
+                        startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                    } catch (_: Exception) {
+                        startActivity(Intent(Settings.ACTION_SETTINGS))
+                    }
+                }
+                .setNegativeButton("DONE", null)
+                .show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not change Bluetooth audio mode: ${e.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun showTouchTest() {
@@ -650,6 +686,7 @@ class MainActivity : Activity() {
         button("RESTORE BACKGROUND APP ACCESS") { restoreBackgroundApps() }
         text("SHIZUKU & AUDIO", 12, muted, true, 18)
         button("CHECK / AUTHORIZE SHIZUKU") { authorizeShizuku() }
+        button("BLUETOOTH STEREO + PHONE MIC") { activateBluetoothStereoMode() }
         button("OPEN FOOTSTEP EQ STUDIO") { showFootstepEqPanel() }
         button("VOLUME BOOST") { showVolumeBoostPanel() }
         eqToggleButton = button("FOOTSTEP EQ: OFF  •  TAP TO TURN ON") { toggleFootstepEq() }
