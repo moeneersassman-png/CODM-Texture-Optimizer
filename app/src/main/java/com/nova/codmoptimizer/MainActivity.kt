@@ -583,7 +583,7 @@ class MainActivity : Activity() {
         setContentView(scroll)
         text("NOVA PERFORMANCE LAB", 12, cyan, true, 2)
         text("CODM OPTIMIZER", 27, white, true, 2)
-        text("VERSION 1.5  •  SNAPDRAGON 680", 11, muted, true, 18)
+        text("VERSION 1.7  •  SNAPDRAGON 680", 11, muted, true, 18)
         val hero = card()
         hero.addView(TextView(this).apply { text = "GAMING STATUS"; setTextColor(muted); textSize = 11f; letterSpacing = .12f })
         hero.addView(TextView(this).apply { text = "READY TO PLAY"; setTextColor(cyan); textSize = 23f; setTypeface(null, 1); setPadding(0, dp(7), 0, dp(4)) })
@@ -645,6 +645,7 @@ class MainActivity : Activity() {
             setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
         })
         content.addView(ramNote)
+        button("MANAGE APP WHITELIST") { showRamWhitelist() }
         button("CLEAN ALL & BLOCK BACKGROUND APPS") { confirmAggressiveRamClean() }
         button("RESTORE BACKGROUND APP ACCESS") { restoreBackgroundApps() }
         text("SHIZUKU & AUDIO", 12, muted, true, 18)
@@ -888,17 +889,84 @@ class MainActivity : Activity() {
 
     private val ramCleanerPrefs get() = getSharedPreferences("ram_cleaner", MODE_PRIVATE)
 
-    private fun protectedPackages(): Set<String> = setOf(packageName,
+    // These packages are never targeted, even if Huawei reports one as a user app.
+    private fun protectedPackages(): Set<String> = setOf(
+        packageName,
         "com.activision.callofduty.shooter", "com.garena.game.codm", "com.vng.codmvn",
-        "moe.shizuku.privileged.api")
+        "moe.shizuku.privileged.api",
+        "com.huawei.powergenie", "com.huawei.systemmanager", "com.huawei.android.hwaps"
+    )
 
-    private fun getThirdPartyLaunchablePackages(): List<String> =
-        packageManager.getInstalledApplications(0).filter { app ->
+    private fun getThirdPartyLaunchablePackages(): List<String> {
+        val whitelist = ramCleanerPrefs.getStringSet("whitelist_packages", emptySet()).orEmpty()
+        return packageManager.getInstalledApplications(0).filter { app ->
             val system = (app.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or
                 android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
             !system && app.packageName !in protectedPackages() &&
+                app.packageName !in whitelist &&
                 packageManager.getLaunchIntentForPackage(app.packageName) != null
         }.map { it.packageName }.distinct().sorted()
+    }
+
+    private fun showRamWhitelist() {
+        val apps = try {
+            packageManager.getInstalledApplications(0)
+                .filter { it.packageName !in protectedPackages() &&
+                    packageManager.getLaunchIntentForPackage(it.packageName) != null }
+                .sortedBy { packageManager.getApplicationLabel(it).toString().lowercase(Locale.US) }
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not load installed apps: ${e.message}", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (apps.isEmpty()) {
+            Toast.makeText(this, "No launchable apps found.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val saved = ramCleanerPrefs.getStringSet("whitelist_packages", emptySet()).orEmpty()
+        val selected = BooleanArray(apps.size) { apps[it].packageName in saved }
+        val labels = apps.map { app ->
+            "${packageManager.getApplicationLabel(app)}\n${app.packageName}"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("RAM cleaner whitelist")
+            .setMultiChoiceItems(labels, selected) { _, which, checked -> selected[which] = checked }
+            .setPositiveButton("SAVE") { _, _ ->
+                val newWhitelist = apps.indices.filter { selected[it] }.map { apps[it].packageName }.toSet()
+                val newlyProtected = newWhitelist - saved
+                val previouslyRestricted = ramCleanerPrefs
+                    .getStringSet("restricted_packages", emptySet()).orEmpty()
+                val restoreNow = newlyProtected.intersect(previouslyRestricted)
+                ramCleanerPrefs.edit().putStringSet("whitelist_packages", newWhitelist).apply()
+                if (restoreNow.isEmpty()) {
+                    Toast.makeText(this, "Whitelist saved: ${newWhitelist.size} apps protected.", Toast.LENGTH_LONG).show()
+                } else {
+                    withDisplayService { service ->
+                        val result = try { service.manageBackgroundApps(restoreNow.toTypedArray(), false) }
+                            catch (e: Exception) { "ERROR: ${e.message}" }
+                        if (!result.startsWith("ERROR")) {
+                            ramCleanerPrefs.edit().putStringSet(
+                                "restricted_packages", previouslyRestricted - restoreNow
+                            ).apply()
+                        }
+                        AlertDialog.Builder(this).setTitle("Whitelist saved")
+                            .setMessage("Protected apps: ${newWhitelist.size}\n\n$result\n\nNewly whitelisted apps are excluded from future cleanups.")
+                            .setPositiveButton("OK", null).show()
+                    }
+                }
+            }
+            .setNegativeButton("CANCEL", null)
+            .setNeutralButton("CLEAR ALL", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                        for (i in selected.indices) {
+                            selected[i] = false
+                            dialog.listView.setItemChecked(i, false)
+                        }
+                    }
+                }
+            }.show()
+    }
 
     private fun confirmAggressiveRamClean() {
         val packages = try { getThirdPartyLaunchablePackages() } catch (e: Exception) {
