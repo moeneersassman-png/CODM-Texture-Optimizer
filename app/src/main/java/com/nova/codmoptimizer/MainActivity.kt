@@ -882,7 +882,11 @@ class MainActivity : Activity() {
         updateCpuTemperature()
         try {
             val stat = StatFs(android.os.Environment.getDataDirectory().path)
-            storageValue.text =     private val ramCleanerPrefs get() = getSharedPreferences("ram_cleaner", MODE_PRIVATE)
+            storageValue.text = String.format(Locale.US, "INTERNAL STORAGE FREE   %.1f GB", stat.availableBytes / 1073741824.0)
+        } catch (_: Exception) { storageValue.text = "INTERNAL STORAGE FREE   N/A" }
+    }
+
+    private val ramCleanerPrefs get() = getSharedPreferences("ram_cleaner", MODE_PRIVATE)
 
     private fun protectedPackages(): Set<String> = setOf(packageName,
         "com.activision.callofduty.shooter", "com.garena.game.codm", "com.vng.codmvn",
@@ -942,12 +946,6 @@ class MainActivity : Activity() {
                         .setPositiveButton("OK", null).show()
                 }
             }.show()
-    }
-
-    }.show()
-        } catch (error: Exception) {
-            Toast.makeText(this, "Could not scan apps: " + (error.message ?: "unknown error"), Toast.LENGTH_LONG).show()
-        }
     }
 
     private fun readAvailableRam(): Long {
