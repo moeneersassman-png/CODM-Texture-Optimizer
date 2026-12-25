@@ -83,6 +83,8 @@ class MainActivity : Activity() {
         thermalHandler.removeCallbacks(cpuRefreshTask)
         footstepEq?.release()
         footstepEq = null
+        volumeEnhancer?.release()
+        volumeEnhancer = null
         rikka.shizuku.Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
         worker.shutdownNow()
         super.onDestroy()
@@ -90,6 +92,8 @@ class MainActivity : Activity() {
 
     private var footstepEq: android.media.audiofx.Equalizer? = null
     private var eqToggleButton: TextView? = null
+    private var volumeEnhancer: android.media.audiofx.LoudnessEnhancer? = null
+    private var volumeBoostMb = 0
 
     private fun updateEqToggleLabel() {
         val enabled = try { footstepEq?.enabled == true } catch (_: Exception) { false }
@@ -407,6 +411,68 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showVolumeBoostPanel() {
+        try {
+            val enhancer = volumeEnhancer ?: android.media.audiofx.LoudnessEnhancer(0).also { volumeEnhancer = it }
+            val root = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(8), dp(20), dp(8))
+            }
+            val value = TextView(this).apply {
+                textSize = 22f; setTextColor(cyan); gravity = Gravity.CENTER
+            }
+            val seek = android.widget.SeekBar(this).apply {
+                max = 600
+                progress = volumeBoostMb / 10
+            }
+            fun refresh() {
+                volumeBoostMb = seek.progress * 10
+                value.text = String.format(Locale.US, "BOOST: +%.1f dB", volumeBoostMb / 1000.0)
+            }
+            seek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                    refresh()
+                    try { enhancer.setTargetGain(volumeBoostMb) } catch (_: Exception) { }
+                }
+                override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
+            })
+            val enabled = android.widget.Switch(this).apply {
+                text = "ENABLE VOLUME BOOST"
+                setTextColor(white)
+                isChecked = try { enhancer.enabled } catch (_: Exception) { false }
+                setOnCheckedChangeListener { _, checked ->
+                    try {
+                        enhancer.setTargetGain(volumeBoostMb)
+                        enhancer.enabled = checked
+                    } catch (e: Exception) {
+                        isChecked = false
+                        Toast.makeText(this@MainActivity, "Volume boost unavailable on this audio route: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            refresh()
+            root.addView(value)
+            root.addView(seek)
+            root.addView(enabled)
+            root.addView(TextView(this).apply {
+                text = "Adds up to +6.0 dB using Android's audio effect. Start low; boosting can cause clipping, distortion or louder sound. Effect support depends on Huawei's audio route and may not affect CODM."
+                setTextColor(muted); textSize = 12f; setPadding(0, dp(12), 0, 0)
+            })
+            AlertDialog.Builder(this).setTitle("VOLUME BOOST")
+                .setView(root)
+                .setPositiveButton("DONE", null)
+                .setNeutralButton("TURN OFF") { _, _ ->
+                    try { enhancer.enabled = false } catch (_: Exception) { }
+                    Toast.makeText(this, "Volume boost disabled", Toast.LENGTH_SHORT).show()
+                }.show()
+        } catch (e: Exception) {
+            volumeEnhancer?.release()
+            volumeEnhancer = null
+            Toast.makeText(this, "Volume boost unavailable: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showFootstepEqPanel() {
         try {
             val eq = footstepEq ?: android.media.audiofx.Equalizer(0, 0).also { footstepEq = it }
@@ -583,6 +649,7 @@ class MainActivity : Activity() {
         text("SHIZUKU & AUDIO", 12, muted, true, 18)
         button("CHECK / AUTHORIZE SHIZUKU") { authorizeShizuku() }
         button("OPEN FOOTSTEP EQ STUDIO") { showFootstepEqPanel() }
+        button("VOLUME BOOST") { showVolumeBoostPanel() }
         eqToggleButton = button("FOOTSTEP EQ: OFF  •  TAP TO TURN ON") { toggleFootstepEq() }
         updateEqToggleLabel()
         text("DISPLAY PROFILES", 12, muted, true, 18)
