@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -45,7 +47,7 @@ val decodeCodmLogo by tasks.registering {
         val outputLogo = file("src/main/res/drawable-nodpi/codm_optimizer_logo.jpg")
         if (!encodedLogo.exists()) throw GradleException("CODM Optimizer logo source is missing")
         outputLogo.parentFile.mkdirs()
-        outputLogo.writeBytes(java.util.Base64.getDecoder().decode(encodedLogo.readText().trim()))
+        outputLogo.writeBytes(Base64.getDecoder().decode(encodedLogo.readText().trim()))
     }
 }
 tasks.named("preBuild").configure { dependsOn(decodeCodmLogo) }
