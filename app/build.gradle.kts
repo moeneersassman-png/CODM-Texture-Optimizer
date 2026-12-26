@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val launcherIconVersion = 22
+val launcherIconVersion = 23
 val launcherIconName = "ic_launcher_v$launcherIconVersion"
 val launcherRoundIconName = "ic_launcher_round_v$launcherIconVersion"
 
@@ -18,7 +18,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = launcherIconVersion
-        versionName = "1.22"
+        versionName = "1.23"
     }
 
     signingConfigs {
@@ -54,9 +54,9 @@ dependencies {
 // Generate a NEW resource name for each release so launchers can detect icon changes.
 val generateCodmLauncherIcons by tasks.registering {
     doLast {
-        val encodedLogo = file("src/main/logo/codm_optimizer_logo.jpg.b64")
-        if (!encodedLogo.exists()) throw GradleException("CODM Optimizer logo source is missing")
-        val logoBytes = Base64.getDecoder().decode(encodedLogo.readText().trim())
+        val logoFile = file("src/main/logo/codm_logo_256.jpg")
+        if (!logoFile.exists()) throw GradleException("CODM Optimizer v23 logo source is missing: " + logoFile.absolutePath)
+        val logoBytes = logoFile.readBytes()
 
         val drawableDir = file("src/main/res/drawable-nodpi")
         drawableDir.mkdirs()
