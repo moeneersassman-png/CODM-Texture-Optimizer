@@ -32,9 +32,9 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-    private val bg = Color.rgb(7, 12, 23)
-    private val panel = Color.rgb(15, 25, 43)
-    private val cyan = Color.rgb(45, 211, 255)
+    private val bg = Color.rgb(5, 3, 12)
+    private val panel = Color.rgb(15, 10, 25)
+    private val cyan = Color.rgb(174, 76, 255)
     private val white = Color.rgb(235, 244, 255)
     private val muted = Color.rgb(145, 163, 187)
     private lateinit var content: LinearLayout
@@ -613,144 +613,238 @@ class MainActivity : Activity() {
     }
 
     private fun buildUi() {
-        val scroll = ScrollView(this).apply { setBackgroundColor(bg); isFillViewport = true }
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(28)) }
+        window.statusBarColor = Color.rgb(5, 3, 12)
+        window.navigationBarColor = Color.rgb(5, 3, 12)
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(bg)
+            isFillViewport = true
+            clipToPadding = false
+        }
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(30))
+        }
         scroll.addView(content)
         setContentView(scroll)
-        text("NOVA PERFORMANCE LAB", 12, cyan, true, 2)
-        text("CODM OPTIMIZER", 27, white, true, 2)
-        text("VERSION 1.7  •  SNAPDRAGON 680", 11, muted, true, 18)
-        val hero = card()
-        hero.addView(TextView(this).apply { text = "GAMING STATUS"; setTextColor(muted); textSize = 11f; letterSpacing = .12f })
-        hero.addView(TextView(this).apply { text = "READY TO PLAY"; setTextColor(cyan); textSize = 23f; setTypeface(null, 1); setPadding(0, dp(7), 0, dp(4)) })
-        hero.addView(TextView(this).apply { text = "Live device readings. No fake FPS or boost claims."; setTextColor(muted); textSize = 12f })
-        content.addView(hero)
-        text("DEVICE MONITOR", 12, muted, true, 10)
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(24), dp(18), dp(22))
+            background = roundedGradient(Color.rgb(24, 5, 43), Color.rgb(8, 5, 18), dp(22), purple)
+        }
+        header.addView(TextView(this).apply {
+            text = "♛"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(purpleBright)
+        })
+        header.addView(TextView(this).apply {
+            text = "CODM"
+            textSize = 36f
+            setTypeface(null, 1)
+            letterSpacing = .08f
+            gravity = Gravity.CENTER
+            setTextColor(white)
+        })
+        header.addView(TextView(this).apply {
+            text = "OPTIMIZER"
+            textSize = 27f
+            setTypeface(null, 1)
+            letterSpacing = .04f
+            gravity = Gravity.CENTER
+            setTextColor(purpleBright)
+        })
+        header.addView(TextView(this).apply {
+            text = "MAX FPS  •  BETTER AUDIO  •  ZERO LAG"
+            textSize = 10f
+            letterSpacing = .08f
+            gravity = Gravity.CENTER
+            setTextColor(muted)
+            setPadding(0, dp(8), 0, dp(15))
+        })
+        header.addView(TextView(this).apply {
+            text = "●  OPTIMIZER READY"
+            textSize = 14f
+            setTypeface(null, 1)
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(91, 235, 125))
+            setPadding(dp(12), dp(13), dp(12), dp(13))
+            background = rounded(Color.rgb(20, 18, 31), dp(14), Color.rgb(82, 31, 125))
+        })
+        content.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
+
+        text("DEVICE MONITOR", 12, muted, true, 4)
         val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         ramValue = statCard(stats, "AVAILABLE RAM", "--")
         tempValue = statCard(stats, "BATTERY TEMP", "--")
         content.addView(stats)
-        val cpuStats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
+        val cpuStats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, 0) }
         cpuValue = statCard(cpuStats, "CPU / SOC TEMP", "Checking…")
         content.addView(cpuStats)
-        text("CPU temperature checks every 5 seconds while this screen is open. Some phones block access to CPU thermal sensors.", 11, muted, false, 5)
-        storageValue = TextView(this).apply { textSize = 12f; setTextColor(muted); setPadding(dp(2), dp(8), 0, dp(12)) }
+        storageValue = TextView(this).apply {
+            textSize = 11f
+            setTextColor(muted)
+            setPadding(dp(4), dp(10), 0, dp(8))
+        }
         content.addView(storageValue)
-        button("REFRESH DEVICE STATUS") { refreshStats() }
+        button("↻   REFRESH DEVICE STATUS") { refreshStats() }
 
-        text("GAMING MODE", 12, muted, true, 18)
-        val modeCard = card()
-        modeCard.addView(TextView(this).apply {
-            text = "Keep the screen awake while you play. Optional Priority interruptions can be enabled if you grant Do Not Disturb access."
-            setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
-        })
-        content.addView(modeCard)
-        button("TURN GAMING MODE ON / OFF") { toggleGamingMode() }
+        text("GAMING TOOLS", 12, muted, true, 20)
+        featureCard("FPS & DISPLAY SETTINGS", "Stretch resolution • Display profiles • Touch response test")
+        button("▣   DISPLAY PROFILES & STRETCH") { withDisplayService { showDisplayProfiles(it) } }
+        button("↺   RESTORE ORIGINAL DISPLAY") { withDisplayService { restoreDisplay(it) } }
+        button("✥   TOUCH RESPONSE TEST") { showTouchTest() }
 
-        text("NETWORK ANALYZER", 12, muted, true, 18)
-        val networkCard = card()
-        networkCard.addView(TextView(this).apply {
-            text = "Check the active connection and run five short connection tests to Cloudflare. Results are TCP connection latency, not an in-game server ping."
-            setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
-        })
-        content.addView(networkCard)
-        button("RUN NETWORK TEST") { runNetworkTest() }
-
-        text("THERMAL PROTECTION", 12, muted, true, 18)
-        val thermalCard = card()
-        thermalCard.addView(TextView(this).apply {
-            text = "Read battery temperature and Android thermal status when supported. This app cannot force-cool the processor."
-            setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
-        })
-        content.addView(thermalCard)
-        button("CHECK THERMAL STATUS") { checkThermalStatus() }
-
-        text("GAMING BENCHMARK", 12, muted, true, 18)
-        val benchmarkCard = card()
-        benchmarkCard.addView(TextView(this).apply {
-            text = "Run a short CPU calculation test and record the number of prime numbers found. This is a repeatable CPU workload, not an FPS test."
-            setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
-        })
-        content.addView(benchmarkCard)
-        button("RUN CPU BENCHMARK") { runBenchmark() }
-
-        text("AGGRESSIVE RAM CLEANER", 12, muted, true, 18)
-        val ramNote = card()
-        ramNote.addView(TextView(this).apply {
-            text = "Force-stop all launchable third-party apps except CODM, CODM Optimizer and Shizuku, then restrict background execution where Android allows it. Notifications and background tasks for restricted apps may stop. Android system apps are excluded."
-            setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
-        })
-        content.addView(ramNote)
-        button("MANAGE APP WHITELIST") { showRamWhitelist() }
-        button("CLEAN ALL & BLOCK BACKGROUND APPS") { confirmAggressiveRamClean() }
-        button("RESTORE BACKGROUND APP ACCESS") { restoreBackgroundApps() }
-        text("SHIZUKU & AUDIO", 12, muted, true, 18)
-        button("CHECK / AUTHORIZE SHIZUKU") { authorizeShizuku() }
-        button("BLUETOOTH STEREO + PHONE MIC") { activateBluetoothStereoMode() }
-        button("OPEN FOOTSTEP EQ STUDIO") { showFootstepEqPanel() }
-        button("VOLUME BOOST") { showVolumeBoostPanel() }
+        text("AUDIO ENHANCEMENTS", 12, muted, true, 20)
+        featureCard("FOOTSTEP EQ STUDIO", "Tune available audio bands to make footsteps easier to hear.")
+        button("♫   EDIT FOOTSTEP EQ") { showFootstepEqPanel() }
         eqToggleButton = button("FOOTSTEP EQ: OFF  •  TAP TO TURN ON") { toggleFootstepEq() }
         updateEqToggleLabel()
-        text("DISPLAY PROFILES", 12, muted, true, 18)
-        button("SELECT DISPLAY PROFILE") { withDisplayService { showDisplayProfiles(it) } }
-        button("RESTORE ORIGINAL DISPLAY") { withDisplayService { restoreDisplay(it) } }
-        button("TOUCH RESPONSE TEST") { showTouchTest() }
-        text("GAME TOOLS", 12, muted, true, 18)
-        button("LAUNCH CALL OF DUTY: MOBILE") { launchCodm() }
-        button("OPEN CODM APP SETTINGS") { openCodmSettings() }
-        button("OPEN DISPLAY SETTINGS") { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
-        text("LOW-GRAPHICS SETUP", 12, muted, true, 18)
+        button("＋   VOLUME BOOST") { showVolumeBoostPanel() }
+        button("◉   BLUETOOTH STEREO + PHONE MIC") { activateBluetoothStereoMode() }
+
+        text("RAM CLEANER", 12, muted, true, 20)
+        featureCard("BACKGROUND APP CONTROL", "Protect important apps with the whitelist. CODM, this optimizer, Shizuku and Huawei system services are protected.")
+        button("✓   MANAGE APP WHITELIST") { showRamWhitelist() }
+        button("♜   CLEAN ALL & BLOCK BACKGROUND APPS") { confirmAggressiveRamClean() }
+        button("↻   RESTORE BACKGROUND APP ACCESS") { restoreBackgroundApps() }
+
+        text("PERFORMANCE", 12, muted, true, 20)
+        featureCard("GAMING MODE", "Keep the screen awake while you play. Optional Priority interruptions require Do Not Disturb access.")
+        button("⚡   TURN GAMING MODE ON / OFF") { toggleGamingMode() }
+        featureCard("NETWORK ANALYZER", "Five connection tests to Cloudflare. This is not an in-game server ping.")
+        button("⌁   RUN NETWORK TEST") { runNetworkTest() }
+        featureCard("THERMAL PROTECTION", "Read battery temperature and Android thermal status when supported.")
+        button("♨   CHECK THERMAL STATUS") { checkThermalStatus() }
+        featureCard("CPU BENCHMARK", "A repeatable CPU calculation test, not an FPS measurement.")
+        button("▤   RUN CPU BENCHMARK") { runBenchmark() }
+
+        text("CALL OF DUTY: MOBILE", 12, muted, true, 20)
+        button("▶   LAUNCH CALL OF DUTY: MOBILE") { launchCodm() }
+        button("⚙   OPEN CODM APP SETTINGS") { openCodmSettings() }
+        button("▣   OPEN ANDROID DISPLAY SETTINGS") { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
+
+        text("RECOMMENDED IN-GAME SETTINGS", 12, muted, true, 20)
         val guide = card()
         listOf(
             "Graphics Quality  →  Low",
-            "Frame Rate  →  Highest available stable option",
+            "Frame Rate  →  Highest stable option",
             "Depth of Field  →  Off",
             "Real-Time Shadows  →  Off",
             "Ragdoll  →  Off",
-            "Bloom / Anti-Aliasing  →  Off, if available",
-            "Download only the resource packs you need"
-        ).forEach { line -> guide.addView(TextView(this).apply { text = "•  $line"; setTextColor(white); textSize = 13f; setPadding(0, dp(5), 0, dp(5)) }) }
+            "Bloom / Anti-Aliasing  →  Off, if available"
+        ).forEach { line ->
+            guide.addView(TextView(this).apply {
+                text = "•  $line"
+                setTextColor(white)
+                textSize = 13f
+                setPadding(0, dp(6), 0, dp(6))
+            })
+        }
         content.addView(guide)
-        text("TEXTURE OPTIMIZER", 12, muted, true, 18)
-        val note = card()
-        note.addView(TextView(this).apply {
-            text = "Directly lowering CODM's internal texture files is blocked by Android app isolation on a normal, non-rooted phone. This version does not modify game files or bypass anti-cheat. Use the in-game Graphics Quality setting above for a supported reduction in visual load."
-            setTextColor(white); textSize = 13f; setLineSpacing(dp(3).toFloat(), 1f)
+        text("ABOUT", 12, muted, true, 20)
+        featureCard("CODM OPTIMIZER  •  v1.10", "Play better. Perform higher. No root required. No CODM game files are modified and no anti-cheat bypass is used.")
+        text("MADE FOR CODM PLAYERS  ♥", 10, purpleBright, true, 18)
+    }
+
+    private val purple: Int = Color.rgb(139, 35, 255)
+    private val purpleBright: Int = Color.rgb(190, 104, 255)
+
+    private fun rounded(color: Int, radius: Int, stroke: Int = Color.rgb(54, 27, 79)): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius.toFloat()
+            setStroke(dp(1), stroke)
+        }
+
+    private fun roundedGradient(top: Int, bottom: Int, radius: Int, stroke: Int): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(top, bottom)
+        ).apply {
+            cornerRadius = radius.toFloat()
+            setStroke(dp(1), stroke)
+        }
+
+    private fun featureCard(title: String, description: String) {
+        val box = card()
+        box.addView(TextView(this).apply {
+            text = title
+            setTextColor(white)
+            textSize = 15f
+            setTypeface(null, 1)
         })
-        content.addView(note)
-        text("SAFE MODE • NO ROOT REQUIRED • NO GAME FILE MODIFICATIONS", 10, muted, true, 18)
+        box.addView(TextView(this).apply {
+            text = description
+            setTextColor(muted)
+            textSize = 12f
+            setPadding(0, dp(5), 0, 0)
+        })
+        content.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(15), dp(14), dp(15), dp(14))
-        setBackgroundColor(panel)
+        background = rounded(panel, dp(16))
     }
 
     private fun statCard(parent: LinearLayout, label: String, initial: String): TextView {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(8), dp(12)); setBackgroundColor(panel) }
-        val labelView = TextView(this).apply { text = label; setTextColor(muted); textSize = 10f }
-        val value = TextView(this).apply { text = initial; setTextColor(cyan); textSize = 22f; setTypeface(null, 1); setPadding(0, dp(7), 0, 0) }
-        box.addView(labelView); box.addView(value)
-        val lp = LinearLayout.LayoutParams(0, dp(82), 1f); lp.rightMargin = dp(6); parent.addView(box, lp)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(8), dp(12))
+            background = rounded(panel, dp(15))
+        }
+        val labelView = TextView(this).apply {
+            text = label
+            setTextColor(muted)
+            textSize = 9f
+            letterSpacing = .06f
+        }
+        val value = TextView(this).apply {
+            text = initial
+            setTextColor(purpleBright)
+            textSize = 21f
+            setTypeface(null, 1)
+            setPadding(0, dp(7), 0, 0)
+        }
+        box.addView(labelView)
+        box.addView(value)
+        val lp = LinearLayout.LayoutParams(0, dp(82), 1f)
+        lp.rightMargin = dp(6)
+        parent.addView(box, lp)
         return value
     }
 
     private fun text(value: String, size: Int, color: Int, bold: Boolean, top: Int) {
         content.addView(TextView(this).apply {
-            text = value; textSize = size.toFloat(); setTextColor(color); if (bold) setTypeface(null, 1)
-            letterSpacing = if (size <= 12) .07f else 0f
-            setPadding(dp(1), dp(top), 0, dp(7))
+            text = value
+            textSize = size.toFloat()
+            setTextColor(color)
+            if (bold) setTypeface(null, 1)
+            letterSpacing = if (size <= 12) .09f else 0f
+            setPadding(dp(2), dp(top), 0, dp(8))
         })
     }
 
     private fun button(label: String, action: () -> Unit): TextView {
         val view = TextView(this).apply {
-            text = label; textSize = 13f; setTextColor(white); setTypeface(null, 1); gravity = Gravity.CENTER
-            setPadding(dp(14), dp(16), dp(14), dp(16)); setBackgroundColor(Color.rgb(20, 48, 72)); isClickable = true; isFocusable = true
+            text = label
+            textSize = 12f
+            setTextColor(white)
+            setTypeface(null, 1)
+            gravity = Gravity.CENTER
+            letterSpacing = .025f
+            setPadding(dp(14), dp(16), dp(14), dp(16))
+            background = roundedGradient(Color.rgb(65, 12, 112), Color.rgb(24, 8, 39), dp(15), purple)
+            isClickable = true
+            isFocusable = true
             setOnClickListener { action() }
         }
-        val lp = LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(8); content.addView(view, lp)
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.bottomMargin = dp(8)
+        content.addView(view, lp)
         return view
     }
 
