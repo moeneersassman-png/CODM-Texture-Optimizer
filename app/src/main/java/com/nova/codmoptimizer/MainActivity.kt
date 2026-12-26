@@ -1450,7 +1450,7 @@ class MainActivity : Activity() {
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 displayPrefs.edit().putString("one_tap_profile", values[which]).apply()
                 dialog.dismiss()
-                Toast.makeText(this, "1-Tap profile: \${labels[which]}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "1-Tap profile: ${labels[which]}", Toast.LENGTH_SHORT).show()
                 if (currentPage == "display") renderPage("display")
             }
             .setNegativeButton("CANCEL", null)
@@ -1463,7 +1463,7 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             try { startActivity(Intent(Settings.ACTION_SETTINGS)) }
             catch (e: Exception) {
-                Toast.makeText(this, "Could not open battery settings: \${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Could not open battery settings: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
         Toast.makeText(this, "If EMUI shows Performance mode, enable it there. Android does not let this app toggle Huawei's proprietary mode directly.", Toast.LENGTH_LONG).show()
@@ -1512,7 +1512,7 @@ class MainActivity : Activity() {
             displayPrefs.edit().putString("original", override).commit()
         }
         val result = service.setSize(target.first, target.second)
-        return if (result.startsWith("ERROR")) result else "Display changed to \${target.first}×\${target.second}"
+        return if (result.startsWith("ERROR")) result else "Display changed to ${target.first}×${target.second}"
     }
 
     private fun runOneTapOptimizer() {
@@ -1547,7 +1547,7 @@ class MainActivity : Activity() {
                 try {
                     displayResult = applyOneTapDisplayProfile(service)
                 } catch (e: Exception) {
-                    displayResult = "Display step failed: \${e.message}"
+                    displayResult = "Display step failed: ${e.message}"
                 }
                 try {
                     val packages = getThirdPartyLaunchablePackages()
@@ -1561,7 +1561,7 @@ class MainActivity : Activity() {
                         ramResult = "No eligible apps to clean (whitelist/protected apps were skipped)"
                     }
                 } catch (e: Exception) {
-                    ramResult = "RAM cleanup failed: \${e.message}"
+                    ramResult = "RAM cleanup failed: ${e.message}"
                 }
                 val finalDisplay = displayResult
                 val finalRam = ramResult
@@ -1579,7 +1579,7 @@ class MainActivity : Activity() {
                         startActivity(launchIntent)
                     } catch (e: Exception) {
                         AlertDialog.Builder(this).setTitle("CODM launch failed")
-                            .setMessage("Display: $finalDisplay\\n\\nRAM: $finalRam\\n\\n\${e.message}")
+                            .setMessage("Display: $finalDisplay\n\nRAM: $finalRam\n\n${e.message}")
                             .setPositiveButton("OK", null).show()
                         return@runOnUiThread
                     }
