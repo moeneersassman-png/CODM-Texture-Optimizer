@@ -5,6 +5,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val launcherIconVersion = 18
+val launcherIconName = "ic_launcher_v$launcherIconVersion"
+val launcherRoundIconName = "ic_launcher_round_v$launcherIconVersion"
+
 android {
     namespace = "com.nova.codmoptimizer"
     compileSdk = 35
@@ -13,14 +17,24 @@ android {
         applicationId = "com.nova.codmoptimizer"
         minSdk = 24
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.17"
+        versionCode = launcherIconVersion
+        versionName = "1.18"
     }
 
     signingConfigs {
-        create("release") { storeFile = file("release-key.jks"); storePassword = System.getenv("RELEASE_STORE_PASSWORD"); keyAlias = System.getenv("RELEASE_KEY_ALIAS"); keyPassword = System.getenv("RELEASE_KEY_PASSWORD") }
+        create("release") {
+            storeFile = file("release-key.jks")
+            storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+            keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+            keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+        }
     }
-    buildTypes { getByName("release") { signingConfig = signingConfigs.getByName("release"); isMinifyEnabled = false } }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
     buildFeatures { aidl = true }
 
     compileOptions {
@@ -28,9 +42,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
 }
 
 dependencies {
@@ -39,8 +51,7 @@ dependencies {
     implementation("androidx.core:core:1.13.1")
 }
 
-
-// Decode the supplied logo and generate legacy plus adaptive launcher icon resources.
+// Generate a NEW resource name for each release so launchers can detect icon changes.
 val generateCodmLauncherIcons by tasks.registering {
     doLast {
         val encodedLogo = file("src/main/logo/codm_optimizer_logo.jpg.b64")
@@ -49,23 +60,23 @@ val generateCodmLauncherIcons by tasks.registering {
 
         val drawableDir = file("src/main/res/drawable-nodpi")
         drawableDir.mkdirs()
-        file("src/main/res/drawable-nodpi/codm_optimizer_logo.jpg").writeBytes(logoBytes)
+        file("src/main/res/drawable-nodpi/codm_optimizer_logo_v$launcherIconVersion.jpg").writeBytes(logoBytes)
 
         listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi").forEach { density ->
             val iconDir = file("src/main/res/mipmap-" + density)
             iconDir.mkdirs()
-            file("src/main/res/mipmap-" + density + "/ic_launcher.jpg").writeBytes(logoBytes)
-            file("src/main/res/mipmap-" + density + "/ic_launcher_round.jpg").writeBytes(logoBytes)
+            file("src/main/res/mipmap-" + density + "/" + launcherIconName + ".jpg").writeBytes(logoBytes)
+            file("src/main/res/mipmap-" + density + "/" + launcherRoundIconName + ".jpg").writeBytes(logoBytes)
         }
 
         val adaptiveDir = file("src/main/res/mipmap-anydpi-v26")
         adaptiveDir.mkdirs()
         val adaptiveXml = """<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/launcher_icon_background" />
-    <foreground android:drawable="@drawable/codm_optimizer_logo" />
+    <foreground android:drawable="@drawable/codm_optimizer_logo_v$launcherIconVersion" />
 </adaptive-icon>"""
-        file("src/main/res/mipmap-anydpi-v26/ic_launcher.xml").writeText(adaptiveXml)
-        file("src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml").writeText(adaptiveXml)
+        file("src/main/res/mipmap-anydpi-v26/" + launcherIconName + ".xml").writeText(adaptiveXml)
+        file("src/main/res/mipmap-anydpi-v26/" + launcherRoundIconName + ".xml").writeText(adaptiveXml)
 
         val valuesDir = file("src/main/res/values")
         valuesDir.mkdirs()
