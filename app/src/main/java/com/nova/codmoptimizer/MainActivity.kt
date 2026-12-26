@@ -836,6 +836,7 @@ class MainActivity : Activity() {
         val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         ramValue = statCard(stats, "AVAILABLE RAM", "--")
         tempValue = statCard(stats, "BATTERY TEMP", "--")
+        cpuValue = statCard(stats, "CPU TEMP", "--")
         content.addView(stats)
         storageValue = TextView(this).apply { textSize = 10f; setTextColor(muted); setPadding(dp(4), dp(8), 0, dp(9)) }
         content.addView(storageValue)
@@ -1157,9 +1158,9 @@ class MainActivity : Activity() {
                     if (celsius in -20.0..150.0) celsius else null
                 } catch (_: Exception) { null }
             }
-            cpuValue.text = if (readings.isEmpty()) "Unavailable" else String.format(Locale.US, "%.1f°C", readings.maxOrNull() ?: return)
+            if (::cpuValue.isInitialized) cpuValue.text = if (readings.isEmpty()) "Unavailable" else String.format(Locale.US, "%.1f°C", readings.maxOrNull() ?: return)
         } catch (_: Exception) {
-            cpuValue.text = "Unavailable"
+            if (::cpuValue.isInitialized) cpuValue.text = "Unavailable"
         }
     }
 
