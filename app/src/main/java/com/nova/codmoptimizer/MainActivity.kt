@@ -869,8 +869,10 @@ class MainActivity : Activity() {
             }
             content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
+        actionCard("1-Tap Display Profile", "Selected: \${oneTapProfileLabel()}. Tap to choose the resolution used before CODM opens.") { showOneTapProfilePicker() }
         text("QUICK ACCESS", 11, muted, true, 14)
-        button("▶   LAUNCH CALL OF DUTY: MOBILE") { launchCodm() }
+        button("⚡   OPTIMIZE & OPEN CODM") { runOneTapOptimizer() }
+        actionCard("Huawei Performance Mode", "Open battery settings to enable the phone's built-in Performance mode manually") { openHuaweiPerformanceSettings() }
     }
 
     private fun renderDisplayPage() {
@@ -884,6 +886,8 @@ class MainActivity : Activity() {
         }
         actionCard("Touch Response Test", "Measure touch events delivered to Android") { showTouchTest() }
         actionCard("Display Profiles", "Manage and restore system display settings") { withDisplayService { showDisplayProfiles(it) } }
+        actionCard("1-Tap CODM Profile", "Choose the resolution that will be applied automatically before CODM opens. Current: \${oneTapProfileLabel()}") { showOneTapProfilePicker() }
+        actionCard("Huawei Performance Mode", "Open battery settings; EMUI does not expose a reliable app switch for this mode") { openHuaweiPerformanceSettings() }
         infoCard("Recommended: 1.47× stretch", "A starting point only. Results depend on CODM and EMUI scaling.", "ⓘ")
         button("↺   RESTORE ORIGINAL DISPLAY") { withDisplayService { restoreDisplay(it) } }
     }
@@ -991,7 +995,7 @@ class MainActivity : Activity() {
         }
         content.addView(logo, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; bottomMargin = dp(12) })
         TextView(this).apply { text = "CODM Optimizer"; textSize = 22f; setTypeface(null, 1); gravity = Gravity.CENTER; setTextColor(white) }.also { content.addView(it) }
-        TextView(this).apply { text = "v1.13\n\nPlay Better. Perform Higher."; textSize = 14f; gravity = Gravity.CENTER; setTextColor(purpleBright); setPadding(0, dp(8), 0, dp(20)) }.also { content.addView(it) }
+        TextView(this).apply { text = "v1.14\n\nPlay Better. Perform Higher."; textSize = 14f; gravity = Gravity.CENTER; setTextColor(purpleBright); setPadding(0, dp(8), 0, dp(20)) }.also { content.addView(it) }
         listOf("Stretch Resolution", "Touch Response Test", "Footstep EQ", "Volume Boost", "RAM Cleaner", "Bluetooth Stereo").forEach {
             TextView(this).apply { text = "✓   $it"; textSize = 14f; setTextColor(Color.rgb(91, 225, 104)); setPadding(dp(20), dp(6), 0, dp(6)) }.also { v -> content.addView(v) }
         }
@@ -1413,6 +1417,175 @@ class MainActivity : Activity() {
         val info = ActivityManager.MemoryInfo()
         manager.getMemoryInfo(info)
         return info.availMem
+    }
+
+    private fun oneTapProfileLabel(): String {
+        return when (displayPrefs.getString("one_tap_profile", "none")) {
+            "90" -> "90% resolution"
+            "80" -> "80% resolution"
+            "70" -> "70% resolution"
+            "18" -> "18:9 stretch"
+            "20" -> "20:9 stretch"
+            "custom" -> "Saved custom resolution"
+            "original" -> "Restore original display"
+            else -> "Keep current display"
+        }
+    }
+
+    private fun showOneTapProfilePicker() {
+        val values = arrayOf("none", "90", "80", "70", "18", "20", "custom", "original")
+        val labels = arrayOf(
+            "Keep current display (no change)",
+            "90% resolution",
+            "80% resolution",
+            "70% resolution",
+            "18:9 stretch profile",
+            "20:9 stretch profile",
+            "Saved custom width × height",
+            "Restore original display size"
+        )
+        val selected = values.indexOf(displayPrefs.getString("one_tap_profile", "none")).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("1-Tap CODM display profile")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                displayPrefs.edit().putString("one_tap_profile", values[which]).apply()
+                dialog.dismiss()
+                Toast.makeText(this, "1-Tap profile: \${labels[which]}", Toast.LENGTH_SHORT).show()
+                if (currentPage == "display") renderPage("display")
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun openHuaweiPerformanceSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
+        } catch (_: Exception) {
+            try { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            catch (e: Exception) {
+                Toast.makeText(this, "Could not open battery settings: \${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+        Toast.makeText(this, "If EMUI shows Performance mode, enable it there. Android does not let this app toggle Huawei's proprietary mode directly.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun applyOneTapDisplayProfile(service: IDisplayService): String {
+        val profile = displayPrefs.getString("one_tap_profile", "none") ?: "none"
+        if (profile == "none") return "Display unchanged"
+        val status = service.size
+        if (profile == "original") {
+            val original = displayPrefs.getString("original", null)
+                ?: return "No saved original display size; display unchanged"
+            val parts = original.split("x")
+            val restored = if (original == "reset") service.resetSize()
+                else if (parts.size == 2) service.setSize(parts[0].toInt(), parts[1].toInt())
+                else "ERROR: invalid saved display size"
+            if (!restored.startsWith("ERROR")) displayPrefs.edit().remove("original").apply()
+            return if (restored.startsWith("ERROR")) restored else "Original display restored"
+        }
+
+        val match = Regex("Physical size:\\s*(\\d+)x(\\d+)").find(status)
+            ?: return "ERROR: cannot read physical display size: $status"
+        val physicalWidth = match.groupValues[1].toInt()
+        val physicalHeight = match.groupValues[2].toInt()
+        val target = when (profile) {
+            "90", "80", "70" -> {
+                val factor = when (profile) { "90" -> .9; "80" -> .8; else -> .7 }
+                Pair((physicalWidth * factor).toInt() / 2 * 2, (physicalHeight * factor).toInt() / 2 * 2)
+            }
+            "18", "20" -> {
+                val scaledHeight = (physicalHeight * .8).toInt() / 2 * 2
+                val denominator = if (profile == "18") 18 else 20
+                Pair((scaledHeight * 9 / denominator).toInt() / 2 * 2, scaledHeight)
+            }
+            "custom" -> {
+                val width = displayPrefs.getInt("custom_width", 0)
+                val height = displayPrefs.getInt("custom_height", 0)
+                if (width !in 480..4096 || height !in 480..4096) return "ERROR: save a valid custom display profile first"
+                Pair(width, height)
+            }
+            else -> return "ERROR: unknown display profile"
+        }
+
+        if (!displayPrefs.contains("original")) {
+            val override = Regex("Override size:\\s*(\\d+x\\d+)").find(status)?.groupValues?.get(1) ?: "reset"
+            displayPrefs.edit().putString("original", override).commit()
+        }
+        val result = service.setSize(target.first, target.second)
+        return if (result.startsWith("ERROR")) result else "Display changed to \${target.first}×\${target.second}"
+    }
+
+    private fun runOneTapOptimizer() {
+        val gamePackages = listOf("com.activision.callofduty.shooter", "com.garena.game.codm", "com.vng.codmvn")
+        val launchIntent = gamePackages.firstNotNullOfOrNull { pkg ->
+            try { packageManager.getLaunchIntentForPackage(pkg) } catch (_: Exception) { null }
+        }
+        if (launchIntent == null) {
+            Toast.makeText(this, "CODM not found. Install the game first.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!rikka.shizuku.Shizuku.pingBinder()) {
+            Toast.makeText(this, "Start Shizuku first, then tap Optimize & Open CODM again.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (rikka.shizuku.Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            authorizeShizuku()
+            Toast.makeText(this, "Grant Shizuku permission, then tap Optimize & Open CODM again.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        withDisplayService { service ->
+            val progress = AlertDialog.Builder(this)
+                .setTitle("Preparing CODM")
+                .setMessage("Applying your selected display profile and cleaning eligible background apps…")
+                .setCancelable(false)
+                .create()
+            progress.show()
+            worker.execute {
+                var displayResult = "Display unchanged"
+                var ramResult = "RAM cleanup skipped"
+                try {
+                    displayResult = applyOneTapDisplayProfile(service)
+                } catch (e: Exception) {
+                    displayResult = "Display step failed: \${e.message}"
+                }
+                try {
+                    val packages = getThirdPartyLaunchablePackages()
+                    if (packages.isNotEmpty()) {
+                        ramResult = service.manageBackgroundApps(packages.toTypedArray(), true)
+                        if (!ramResult.startsWith("ERROR")) {
+                            val previous = ramCleanerPrefs.getStringSet("restricted_packages", emptySet()).orEmpty()
+                            ramCleanerPrefs.edit().putStringSet("restricted_packages", previous + packages.toSet()).apply()
+                        }
+                    } else {
+                        ramResult = "No eligible apps to clean (whitelist/protected apps were skipped)"
+                    }
+                } catch (e: Exception) {
+                    ramResult = "RAM cleanup failed: \${e.message}"
+                }
+                val finalDisplay = displayResult
+                val finalRam = ramResult
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    progress.dismiss()
+                    refreshStats()
+                    val warnings = listOf(finalDisplay, finalRam).filter { it.startsWith("ERROR") || it.contains("failed", true) }
+                    Toast.makeText(
+                        this,
+                        if (warnings.isEmpty()) "CODM optimized. Launching game…" else "Launching CODM with warnings. Check optimization results.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    try {
+                        startActivity(launchIntent)
+                    } catch (e: Exception) {
+                        AlertDialog.Builder(this).setTitle("CODM launch failed")
+                            .setMessage("Display: $finalDisplay\\n\\nRAM: $finalRam\\n\\n\${e.message}")
+                            .setPositiveButton("OK", null).show()
+                        return@runOnUiThread
+                    }
+                }
+            }
+        }
     }
 
     private fun launchCodm() {
