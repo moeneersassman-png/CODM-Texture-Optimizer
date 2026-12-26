@@ -25,6 +25,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.FileProvider
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -930,6 +934,42 @@ class MainActivity : Activity() {
         button("OPEN BLUETOOTH SETTINGS") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
     }
 
+    private fun checkForUpdates() {
+        Toast.makeText(this, "Checking for updates…", Toast.LENGTH_SHORT).show()
+        worker.execute {
+            try {
+                val api = URL("https://api.github.com/repos/moeneersassman-png/CODM-Texture-Optimizer/releases/latest")
+                val connection = (api.openConnection() as HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 20000; setRequestProperty("Accept", "application/vnd.github+json"); setRequestProperty("User-Agent", "CODM-Optimizer-Android") }
+                val releaseText = connection.inputStream.bufferedReader().use { it.readText() }; connection.disconnect()
+                val release = JSONObject(releaseText)
+                val latestVersion = release.optString("tag_name").removePrefix("v")
+                val currentVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+                fun parts(value: String) = value.split(".", "-", "+").map { it.toIntOrNull() ?: 0 }
+                fun newer(remote: String, current: String): Boolean { val a = parts(remote); val b = parts(current); for (i in 0 until maxOf(a.size, b.size)) { val av = a.getOrElse(i) { 0 }; val bv = b.getOrElse(i) { 0 }; if (av != bv) return av > bv }; return false }
+                if (!newer(latestVersion, currentVersion)) { runOnUiThread { if (!isFinishing) Toast.makeText(this, "You are using the latest version ($currentVersion).", Toast.LENGTH_LONG).show() }; return@execute }
+                val assets = release.optJSONArray("assets") ?: throw IllegalStateException("Release has no APK asset.")
+                var assetUrl: String? = null
+                for (i in 0 until assets.length()) { val asset = assets.getJSONObject(i); if (asset.optString("name") == "CODM-Optimizer.apk") assetUrl = asset.optString("browser_download_url") }
+                val url = assetUrl ?: throw IllegalStateException("Latest release does not contain CODM-Optimizer.apk.")
+                val dir = File(cacheDir, "updates").apply { mkdirs() }; val apk = File(dir, "CODM-Optimizer.apk")
+                val download = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 20000; readTimeout = 60000; setRequestProperty("User-Agent", "CODM-Optimizer-Android") }
+                download.inputStream.use { input -> apk.outputStream().use { output -> input.copyTo(output) } }; download.disconnect()
+                val archive = packageManager.getPackageArchiveInfo(apk.absolutePath, 0) ?: throw IllegalStateException("Downloaded APK is invalid.")
+                if (archive.packageName != packageName) throw IllegalStateException("Downloaded APK is not CODM Optimizer.")
+                runOnUiThread { if (!isFinishing) AlertDialog.Builder(this).setTitle("Update available").setMessage("CODM Optimizer $latestVersion is available. Installed: $currentVersion. Android will ask you to confirm installation.").setPositiveButton("INSTALL UPDATE") { _, _ -> installDownloadedUpdate(apk) }.setNegativeButton("LATER", null).show() }
+            } catch (error: Exception) { runOnUiThread { if (!isFinishing) AlertDialog.Builder(this).setTitle("Update check failed").setMessage(error.message ?: "Check your internet connection and try again.").setPositiveButton("OK", null).show() } }
+        }
+    }
+
+    private fun installDownloadedUpdate(apk: File) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) { Toast.makeText(this, "Allow CODM Optimizer to install updates, then tap Check for Updates again.", Toast.LENGTH_LONG).show(); startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))); return }
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
+            val intent = Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, "application/vnd.android.package-archive"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK) }
+            startActivity(intent)
+        } catch (error: Exception) { Toast.makeText(this, "Could not start installer: ${error.message}", Toast.LENGTH_LONG).show() }
+    }
+
     private fun renderSettingsPage() {
         pageHeading("⚙", "Settings")
         actionCard("App Whitelist", "Choose apps to keep safe") { showRamWhitelist() }
@@ -939,10 +979,8 @@ class MainActivity : Activity() {
         actionCard("General Settings", "Customize your experience") {
             AlertDialog.Builder(this).setTitle("General Settings").setMessage("Dark mode and purple accents are enabled. No background FPS unlock or unsupported touch-sampling override is applied.").setPositiveButton("OK", null).show()
         }
-        actionCard("About CODM Optimizer", "Version 1.11") { renderPage("about") }
-        button("↻   CHECK FOR UPDATES") {
-            Toast.makeText(this, "You're using the latest installed build.", Toast.LENGTH_SHORT).show()
-        }
+        actionCard("About CODM Optimizer", "Version 1.13") { renderPage("about") }
+        button("↻   CHECK FOR UPDATES") { checkForUpdates() }
     }
 
     private fun renderAboutPage() {
@@ -953,7 +991,7 @@ class MainActivity : Activity() {
         }
         content.addView(logo, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; bottomMargin = dp(12) })
         TextView(this).apply { text = "CODM Optimizer"; textSize = 22f; setTypeface(null, 1); gravity = Gravity.CENTER; setTextColor(white) }.also { content.addView(it) }
-        TextView(this).apply { text = "v1.11\n\nPlay Better. Perform Higher."; textSize = 14f; gravity = Gravity.CENTER; setTextColor(purpleBright); setPadding(0, dp(8), 0, dp(20)) }.also { content.addView(it) }
+        TextView(this).apply { text = "v1.13\n\nPlay Better. Perform Higher."; textSize = 14f; gravity = Gravity.CENTER; setTextColor(purpleBright); setPadding(0, dp(8), 0, dp(20)) }.also { content.addView(it) }
         listOf("Stretch Resolution", "Touch Response Test", "Footstep EQ", "Volume Boost", "RAM Cleaner", "Bluetooth Stereo").forEach {
             TextView(this).apply { text = "✓   $it"; textSize = 14f; setTextColor(Color.rgb(91, 225, 104)); setPadding(dp(20), dp(6), 0, dp(6)) }.also { v -> content.addView(v) }
         }
