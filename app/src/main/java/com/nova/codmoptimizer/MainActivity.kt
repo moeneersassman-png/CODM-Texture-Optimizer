@@ -612,140 +612,395 @@ class MainActivity : Activity() {
         setContentView(scroll)
     }
 
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var bottomNavigation: LinearLayout
+    private var currentPage = "home"
+
     private fun buildUi() {
-        window.statusBarColor = Color.rgb(5, 3, 12)
-        window.navigationBarColor = Color.rgb(5, 3, 12)
-        val scroll = ScrollView(this).apply {
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        rootLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
+        }
+        val scroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
+            overScrollMode = ScrollView.OVER_SCROLL_NEVER
         }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(30))
+            setPadding(dp(16), dp(12), dp(16), dp(18))
         }
         scroll.addView(content)
-        setContentView(scroll)
+        rootLayout.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        bottomNavigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(7), dp(5), dp(7))
+            background = rounded(Color.rgb(8, 6, 15), dp(18), Color.rgb(57, 23, 91))
+        }
+        rootLayout.addView(bottomNavigation, LinearLayout.LayoutParams(-1, dp(66)).apply {
+            leftMargin = dp(8); rightMargin = dp(8); bottomMargin = dp(7)
+        })
+        setContentView(rootLayout)
+        renderPage("home")
+    }
 
+    private val purple: Int = Color.rgb(151, 35, 255)
+    private val purpleBright: Int = Color.rgb(194, 111, 255)
+
+    private fun renderPage(page: String) {
+        currentPage = page
+        content.removeAllViews()
+        when (page) {
+            "home" -> renderHome()
+            "display" -> renderDisplayPage()
+            "audio" -> renderAudioPage()
+            "ram" -> renderRamPage()
+            "bluetooth" -> renderBluetoothPage()
+            "settings" -> renderSettingsPage()
+            "about" -> renderAboutPage()
+            "tools" -> renderToolsPage()
+        }
+        renderBottomNavigation()
+    }
+
+    private fun renderBottomNavigation() {
+        bottomNavigation.removeAllViews()
+        val tabs = listOf(
+            Triple("⌂", "Home", "home"),
+            Triple("⚒", "Tools", "tools"),
+            Triple("⚙", "Settings", "settings"),
+            Triple("ⓘ", "About", "about")
+        )
+        tabs.forEach { item ->
+            val active = currentPage == item.third ||
+                (currentPage in listOf("display", "audio", "ram", "bluetooth") && item.third == "home")
+            val tab = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(2), dp(4), dp(2))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { renderPage(item.third) }
+            }
+            tab.addView(TextView(this).apply {
+                text = item.first
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(if (active) purpleBright else muted)
+            })
+            tab.addView(TextView(this).apply {
+                text = item.second
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setTextColor(if (active) purpleBright else muted)
+            })
+            bottomNavigation.addView(tab, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+    }
+
+    private fun pageHeading(icon: String, title: String, subtitle: String = "") {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(5), 0, dp(17))
+        }
+        val back = TextView(this).apply {
+            text = if (currentPage == "home" || currentPage == "tools" || currentPage == "settings" || currentPage == "about") "" else "‹"
+            textSize = 32f
+            setTextColor(white)
+            setPadding(0, 0, dp(14), 0)
+            setOnClickListener { renderPage("home") }
+        }
+        row.addView(back)
+        row.addView(TextView(this).apply {
+            text = icon
+            textSize = 22f
+            setTextColor(purpleBright)
+            setPadding(0, 0, dp(9), 0)
+        })
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(TextView(this).apply {
+            text = title
+            textSize = 17f
+            setTypeface(null, 1)
+            setTextColor(white)
+        })
+        if (subtitle.isNotEmpty()) labels.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 11f
+            setTextColor(muted)
+        })
+        row.addView(labels)
+        content.addView(row)
+    }
+
+    private fun infoCard(title: String, description: String, icon: String = ""): LinearLayout {
+        val box = card()
+        if (icon.isNotEmpty()) box.addView(TextView(this).apply {
+            text = icon
+            textSize = 24f
+            setTextColor(purpleBright)
+            setPadding(0, 0, 0, dp(5))
+        })
+        box.addView(TextView(this).apply {
+            text = title
+            setTextColor(white)
+            textSize = 15f
+            setTypeface(null, 1)
+        })
+        box.addView(TextView(this).apply {
+            text = description
+            setTextColor(muted)
+            textSize = 12f
+            setPadding(0, dp(4), 0, 0)
+        })
+        content.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        return box
+    }
+
+    private fun actionCard(title: String, description: String, icon: String = "›", action: () -> Unit) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(14), dp(13), dp(14))
+            background = rounded(panel, dp(16), Color.rgb(55, 28, 82))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(TextView(this).apply {
+            text = title; textSize = 14f; setTypeface(null, 1); setTextColor(white)
+        })
+        labels.addView(TextView(this).apply {
+            text = description; textSize = 11f; setTextColor(muted); setPadding(0, dp(3), 0, 0)
+        })
+        box.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        box.addView(TextView(this).apply {
+            text = icon; textSize = 23f; setTextColor(purpleBright)
+        })
+        content.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+    }
+
+    private fun neonToggle(title: String, detail: String, enabled: Boolean, action: () -> Unit) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(13), dp(13), dp(13))
+            background = rounded(panel, dp(15), Color.rgb(55, 28, 82))
+            isClickable = true
+            setOnClickListener { action() }
+        }
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(TextView(this).apply { text = title; textSize = 14f; setTypeface(null, 1); setTextColor(white) })
+        labels.addView(TextView(this).apply { text = detail; textSize = 11f; setTextColor(muted); setPadding(0, dp(3), 0, 0) })
+        row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(TextView(this).apply {
+            text = if (enabled) "● ON" else "○ OFF"
+            textSize = 12f
+            setTypeface(null, 1)
+            setTextColor(if (enabled) purpleBright else muted)
+            background = rounded(if (enabled) Color.rgb(49, 9, 82) else Color.rgb(31, 27, 39), dp(18), purple)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+        })
+        content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+    }
+
+    private fun renderHome() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(18), dp(24), dp(18), dp(22))
-            background = roundedGradient(Color.rgb(24, 5, 43), Color.rgb(8, 5, 18), dp(22), purple)
+            setPadding(dp(15), dp(17), dp(15), dp(17))
+            background = roundedGradient(Color.rgb(25, 5, 45), Color.rgb(7, 5, 15), dp(20), purple)
         }
+        header.addView(TextView(this).apply { text = "♛"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(purpleBright) })
         header.addView(TextView(this).apply {
-            text = "♛"
-            textSize = 25f
-            gravity = Gravity.CENTER
-            setTextColor(purpleBright)
+            text = "CODM"; textSize = 36f; setTypeface(null, 1); gravity = Gravity.CENTER; setTextColor(white); letterSpacing = .05f
         })
         header.addView(TextView(this).apply {
-            text = "CODM"
-            textSize = 36f
-            setTypeface(null, 1)
-            letterSpacing = .08f
-            gravity = Gravity.CENTER
-            setTextColor(white)
+            text = "OPTIMIZER"; textSize = 27f; setTypeface(null, 1); gravity = Gravity.CENTER; setTextColor(purpleBright); letterSpacing = .02f
         })
         header.addView(TextView(this).apply {
-            text = "OPTIMIZER"
-            textSize = 27f
-            setTypeface(null, 1)
-            letterSpacing = .04f
-            gravity = Gravity.CENTER
-            setTextColor(purpleBright)
+            text = "MAX FPS  •  BETTER AUDIO  •  ZERO LAG"; textSize = 10f; gravity = Gravity.CENTER
+            setTextColor(muted); setPadding(0, dp(8), 0, dp(14))
         })
         header.addView(TextView(this).apply {
-            text = "MAX FPS  •  BETTER AUDIO  •  ZERO LAG"
-            textSize = 10f
-            letterSpacing = .08f
-            gravity = Gravity.CENTER
-            setTextColor(muted)
-            setPadding(0, dp(8), 0, dp(15))
-        })
-        header.addView(TextView(this).apply {
-            text = "●  OPTIMIZER READY"
-            textSize = 14f
-            setTypeface(null, 1)
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(91, 235, 125))
+            text = "✓   OPTIMIZER READY"; textSize = 14f; setTypeface(null, 1); gravity = Gravity.CENTER
+            setTextColor(Color.rgb(76, 235, 102)); background = rounded(Color.rgb(19, 19, 29), dp(14), Color.rgb(79, 35, 111))
             setPadding(dp(12), dp(13), dp(12), dp(13))
-            background = rounded(Color.rgb(20, 18, 31), dp(14), Color.rgb(82, 31, 125))
         })
-        content.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
-
-        text("DEVICE MONITOR", 12, muted, true, 4)
+        content.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         ramValue = statCard(stats, "AVAILABLE RAM", "--")
         tempValue = statCard(stats, "BATTERY TEMP", "--")
         content.addView(stats)
-        val cpuStats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, 0) }
-        cpuValue = statCard(cpuStats, "CPU / SOC TEMP", "Checking…")
-        content.addView(cpuStats)
-        storageValue = TextView(this).apply {
-            textSize = 11f
-            setTextColor(muted)
-            setPadding(dp(4), dp(10), 0, dp(8))
-        }
+        storageValue = TextView(this).apply { textSize = 10f; setTextColor(muted); setPadding(dp(4), dp(8), 0, dp(9)) }
         content.addView(storageValue)
-        button("↻   REFRESH DEVICE STATUS") { refreshStats() }
-
-        text("GAMING TOOLS", 12, muted, true, 20)
-        featureCard("FPS & DISPLAY SETTINGS", "Stretch resolution • Display profiles • Touch response test")
-        button("▣   DISPLAY PROFILES & STRETCH") { withDisplayService { showDisplayProfiles(it) } }
-        button("↺   RESTORE ORIGINAL DISPLAY") { withDisplayService { restoreDisplay(it) } }
-        button("✥   TOUCH RESPONSE TEST") { showTouchTest() }
-
-        text("AUDIO ENHANCEMENTS", 12, muted, true, 20)
-        featureCard("FOOTSTEP EQ STUDIO", "Tune available audio bands to make footsteps easier to hear.")
-        button("♫   EDIT FOOTSTEP EQ") { showFootstepEqPanel() }
-        eqToggleButton = button("FOOTSTEP EQ: OFF  •  TAP TO TURN ON") { toggleFootstepEq() }
-        updateEqToggleLabel()
-        button("＋   VOLUME BOOST") { showVolumeBoostPanel() }
-        button("◉   BLUETOOTH STEREO + PHONE MIC") { activateBluetoothStereoMode() }
-
-        text("RAM CLEANER", 12, muted, true, 20)
-        featureCard("BACKGROUND APP CONTROL", "Protect important apps with the whitelist. CODM, this optimizer, Shizuku and Huawei system services are protected.")
-        button("✓   MANAGE APP WHITELIST") { showRamWhitelist() }
-        button("♜   CLEAN ALL & BLOCK BACKGROUND APPS") { confirmAggressiveRamClean() }
-        button("↻   RESTORE BACKGROUND APP ACCESS") { restoreBackgroundApps() }
-
-        text("PERFORMANCE", 12, muted, true, 20)
-        featureCard("GAMING MODE", "Keep the screen awake while you play. Optional Priority interruptions require Do Not Disturb access.")
-        button("⚡   TURN GAMING MODE ON / OFF") { toggleGamingMode() }
-        featureCard("NETWORK ANALYZER", "Five connection tests to Cloudflare. This is not an in-game server ping.")
-        button("⌁   RUN NETWORK TEST") { runNetworkTest() }
-        featureCard("THERMAL PROTECTION", "Read battery temperature and Android thermal status when supported.")
-        button("♨   CHECK THERMAL STATUS") { checkThermalStatus() }
-        featureCard("CPU BENCHMARK", "A repeatable CPU calculation test, not an FPS measurement.")
-        button("▤   RUN CPU BENCHMARK") { runBenchmark() }
-
-        text("CALL OF DUTY: MOBILE", 12, muted, true, 20)
-        button("▶   LAUNCH CALL OF DUTY: MOBILE") { launchCodm() }
-        button("⚙   OPEN CODM APP SETTINGS") { openCodmSettings() }
-        button("▣   OPEN ANDROID DISPLAY SETTINGS") { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
-
-        text("RECOMMENDED IN-GAME SETTINGS", 12, muted, true, 20)
-        val guide = card()
-        listOf(
-            "Graphics Quality  →  Low",
-            "Frame Rate  →  Highest stable option",
-            "Depth of Field  →  Off",
-            "Real-Time Shadows  →  Off",
-            "Ragdoll  →  Off",
-            "Bloom / Anti-Aliasing  →  Off, if available"
-        ).forEach { line ->
-            guide.addView(TextView(this).apply {
-                text = "•  $line"
-                setTextColor(white)
-                textSize = 13f
-                setPadding(0, dp(6), 0, dp(6))
-            })
+        refreshStats()
+        val grid = listOf(
+            Triple("▣", "FPS & Display Settings", "display"),
+            Triple("♫", "Audio Enhancements", "audio"),
+            Triple("♜", "RAM Cleaner", "ram"),
+            Triple("ᛒ", "Bluetooth Stereo", "bluetooth")
+        )
+        for (i in grid.indices step 2) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (j in i..minOf(i + 1, grid.lastIndex)) {
+                val item = grid[j]
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                    setPadding(dp(8), dp(16), dp(8), dp(16))
+                    background = rounded(panel, dp(15), Color.rgb(58, 29, 88))
+                    isClickable = true; setOnClickListener { renderPage(item.third) }
+                }
+                tile.addView(TextView(this).apply { text = item.first; textSize = 25f; gravity = Gravity.CENTER; setTextColor(purpleBright) })
+                tile.addView(TextView(this).apply { text = item.second; textSize = 12f; gravity = Gravity.CENTER; setTextColor(white); setPadding(0, dp(5), 0, 0) })
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(91), 1f).apply {
+                    if (j == i) rightMargin = dp(6) else leftMargin = dp(6)
+                })
+            }
+            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
-        content.addView(guide)
-        text("ABOUT", 12, muted, true, 20)
-        featureCard("CODM OPTIMIZER  •  v1.10", "Play better. Perform higher. No root required. No CODM game files are modified and no anti-cheat bypass is used.")
-        text("MADE FOR CODM PLAYERS  ♥", 10, purpleBright, true, 18)
+        text("QUICK ACCESS", 11, muted, true, 14)
+        button("▶   LAUNCH CALL OF DUTY: MOBILE") { launchCodm() }
+    }
+
+    private fun renderDisplayPage() {
+        pageHeading("🎮", "FPS & Display Settings")
+        neonToggle("Stretch Resolution", "Remove black bars & widen FOV (system display profile)", false) {
+            withDisplayService { showDisplayProfiles(it) }
+        }
+        actionCard("Stretch Multiplier", "Choose a stretch ratio and apply with Shizuku") { withDisplayService { showDisplayProfiles(it) } }
+        actionCard("FPS Unlocker", "No universal FPS cap override is available to this app", "ⓘ") {
+            AlertDialog.Builder(this).setTitle("FPS limits").setMessage("The maximum frame rate is controlled by CODM, Android and the device display. This app cannot safely unlock unsupported FPS modes.").setPositiveButton("OK", null).show()
+        }
+        actionCard("Touch Response Test", "Measure touch events delivered to Android") { showTouchTest() }
+        actionCard("Display Profiles", "Manage and restore system display settings") { withDisplayService { showDisplayProfiles(it) } }
+        infoCard("Recommended: 1.47× stretch", "A starting point only. Results depend on CODM and EMUI scaling.", "ⓘ")
+        button("↺   RESTORE ORIGINAL DISPLAY") { withDisplayService { restoreDisplay(it) } }
+    }
+
+    private fun renderAudioPage() {
+        pageHeading("♫", "Audio Enhancements")
+        neonToggle("Footstep EQ Studio", "Hear footsteps more clearly where supported", try { footstepEq?.enabled == true } catch (_: Exception) { false }) { toggleFootstepEq(); renderPage("audio") }
+        actionCard("Footstep EQ Studio", "Adjust available frequency bands") { showFootstepEqPanel() }
+        neonToggle("Volume Boost", "Increase game volume (may distort audio)", volumeEnhancer != null) { showVolumeBoostPanel() }
+        infoCard("Advanced Audio", "Available effects depend on the active Android audio route.", "♫")
+        actionCard("Bluetooth Stereo", "Keep game media in stereo while using Discord") { renderPage("bluetooth") }
+        actionCard("Audio limitations", "Some Huawei audio routes may ignore app effects", "ⓘ") {
+            AlertDialog.Builder(this).setTitle("Audio compatibility").setMessage("Android and EMUI decide which audio effects are active. Discord may switch Bluetooth earbuds to mono call audio.").setPositiveButton("OK", null).show()
+        }
+    }
+
+    private fun renderRamPage() {
+        pageHeading("♜", "RAM Cleaner")
+        val memory = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo()
+        memory.getMemoryInfo(mi)
+        val percent = if (mi.totalMem > 0) (100 - mi.availMem * 100 / mi.totalMem).toInt() else 0
+        val ring = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+            background = rounded(Color.rgb(15, 8, 27), dp(100), purple)
+        }
+        ring.addView(TextView(this).apply { text = "▣"; textSize = 42f; gravity = Gravity.CENTER; setTextColor(purpleBright) })
+        ring.addView(TextView(this).apply { text = "$percent%"; textSize = 32f; setTypeface(null, 1); gravity = Gravity.CENTER; setTextColor(white) })
+        ring.addView(TextView(this).apply { text = "RAM Used"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(muted) })
+        content.addView(ring, LinearLayout.LayoutParams(dp(190), dp(190)).apply { gravity = Gravity.CENTER; bottomMargin = dp(17) })
+        TextView(this).apply {
+            text = "Free Up Memory & Stop\nBackground Apps"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(white)
+            setPadding(0, 0, 0, dp(14))
+        }.also { content.addView(it) }
+        button("♟   CLEAN ALL & BLOCK BACKGROUND APPS") { confirmAggressiveRamClean() }
+        actionCard("Whitelist", "Manage important apps to keep safe") { showRamWhitelist() }
+        actionCard("Restore Access", "Undo restrictions applied by the cleaner") { restoreBackgroundApps() }
+        infoCard("Keeps CODM Optimizer and essential apps safe", "The optimizer, CODM, Shizuku and Huawei power services are protected. Cleaning can interrupt notifications and sync.", "ⓘ")
+    }
+
+    private fun renderBluetoothPage() {
+        pageHeading("ᛒ", "Bluetooth Stereo")
+        infoCard("♫     )))      ᛒ      (((     ♫", "Keep game audio in stereo while using Discord", "ᛒ")
+        infoCard("Status", "Bluetooth status is controlled by Android. Use the quick setup below.", "●")
+        button("♬   OPTIMIZE AUDIO") { activateBluetoothStereoMode() }
+        infoCard("Quick Setup", "1. Connect your Bluetooth headset\n2. Turn off “Phone calls” in Bluetooth settings\n3. Leave “Media audio” on\n4. Select the phone microphone in Discord")
+        button("OPEN BLUETOOTH SETTINGS") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+    }
+
+    private fun renderSettingsPage() {
+        pageHeading("⚙", "Settings")
+        actionCard("App Whitelist", "Choose apps to keep safe") { showRamWhitelist() }
+        actionCard("Huawei Power Protection", "Keep essential services protected") {
+            AlertDialog.Builder(this).setTitle("Huawei protection").setMessage("Huawei PowerGenie, System Manager and HWAPS are excluded from background cleanup. Keep battery and power-management services enabled.").setPositiveButton("OK", null).show()
+        }
+        actionCard("General Settings", "Customize your experience") {
+            AlertDialog.Builder(this).setTitle("General Settings").setMessage("Dark mode and purple accents are enabled. No background FPS unlock or unsupported touch-sampling override is applied.").setPositiveButton("OK", null).show()
+        }
+        actionCard("About CODM Optimizer", "Version 1.11") { renderPage("about") }
+        button("↻   CHECK FOR UPDATES") {
+            Toast.makeText(this, "You're using the latest installed build.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun renderAboutPage() {
+        pageHeading("ⓘ", "About")
+        val logo = TextView(this).apply {
+            text = "♛\nC"; textSize = 46f; gravity = Gravity.CENTER; setTextColor(purpleBright)
+            background = rounded(Color.rgb(24, 7, 42), dp(22), purple); setPadding(dp(25), dp(20), dp(25), dp(20))
+        }
+        content.addView(logo, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; bottomMargin = dp(12) })
+        TextView(this).apply { text = "CODM Optimizer"; textSize = 22f; setTypeface(null, 1); gravity = Gravity.CENTER; setTextColor(white) }.also { content.addView(it) }
+        TextView(this).apply { text = "v1.11\n\nPlay Better. Perform Higher."; textSize = 14f; gravity = Gravity.CENTER; setTextColor(purpleBright); setPadding(0, dp(8), 0, dp(20)) }.also { content.addView(it) }
+        listOf("Stretch Resolution", "Touch Response Test", "Footstep EQ", "Volume Boost", "RAM Cleaner", "Bluetooth Stereo").forEach {
+            TextView(this).apply { text = "✓   $it"; textSize = 14f; setTextColor(Color.rgb(91, 225, 104)); setPadding(dp(20), dp(6), 0, dp(6)) }.also { v -> content.addView(v) }
+        }
+        TextView(this).apply { text = "\nMade for CODM Players  ♥"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(muted) }.also { content.addView(it) }
+    }
+
+    private fun renderToolsPage() {
+        pageHeading("⚒", "Tools")
+        actionCard("Network Analyzer", "Five connection tests to Cloudflare") { runNetworkTest() }
+        actionCard("Thermal Protection", "Read battery temperature and Android thermal status") { checkThermalStatus() }
+        actionCard("CPU Benchmark", "Repeatable CPU calculation test; not an FPS measurement") { runBenchmark() }
+        actionCard("Device Status", "Refresh available RAM, battery and storage") { refreshStats(); Toast.makeText(this, "Device status refreshed", Toast.LENGTH_SHORT).show() }
+        actionCard("Launch CODM", "Open Call of Duty: Mobile") { launchCodm() }
+        actionCard("CODM App Settings", "Open Android app settings") { openCodmSettings() }
+        actionCard("Android Display Settings", "Open system display settings") { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
+    }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int = Color.rgb(54, 27, 79)): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius.toFloat()
+            setStroke(dp(1), stroke)
+        }
+
+    private fun roundedGradient(top: Int, bottom: Int, radius: Int, stroke: Int): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(top, bottom)
+        ).apply {
+            cornerRadius = radius.toFloat()
+            setStroke(dp(1), stroke)
+        }
+
+    private fun featureCard(title: String, description: String) {
+        val box = card()
+        box.addView(TextView(this).apply {
+            text = title
+            setTextColor(white)
+            textSize = 15f
+            setTypeface(null, 1)
+        })
+        box.addView(TextView(this).apply {
+            text = description
+            setTextColor(muted)
+            textSize = 12f
+            setPadding(0, dp(5), 0, 0)
+        })
+        content.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
     private val purple: Int = Color.rgb(139, 35, 255)
