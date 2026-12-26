@@ -13,8 +13,8 @@ android {
         applicationId = "com.nova.codmoptimizer"
         minSdk = 24
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.16"
+        versionCode = 17
+        versionName = "1.17"
     }
 
     signingConfigs {
@@ -40,31 +40,36 @@ dependencies {
 }
 
 
-// Generate Android adaptive and legacy launcher icon resources from the original logo.
+// Decode the supplied logo and generate legacy plus adaptive launcher icon resources.
 val generateCodmLauncherIcons by tasks.registering {
-    dependsOn(decodeCodmLogo)
     doLast {
-        val sourceLogo = file("src/main/res/drawable-nodpi/codm_optimizer_logo.jpg")
-        if (!sourceLogo.exists()) throw GradleException("Decoded CODM Optimizer logo is missing")
-        val logoBytes = sourceLogo.readBytes()
-        val densities = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
-        densities.forEach { density ->
-            val dir = file("src/main/res/mipmap-" + density)
-            dir.mkdirs()
-            java.io.File(dir, "ic_launcher.jpg").writeBytes(logoBytes)
-            java.io.File(dir, "ic_launcher_round.jpg").writeBytes(logoBytes)
+        val encodedLogo = file("src/main/logo/codm_optimizer_logo.jpg.b64")
+        if (!encodedLogo.exists()) throw GradleException("CODM Optimizer logo source is missing")
+        val logoBytes = Base64.getDecoder().decode(encodedLogo.readText().trim())
+
+        val drawableDir = file("src/main/res/drawable-nodpi")
+        drawableDir.mkdirs()
+        file("src/main/res/drawable-nodpi/codm_optimizer_logo.jpg").writeBytes(logoBytes)
+
+        listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi").forEach { density ->
+            val iconDir = file("src/main/res/mipmap-" + density)
+            iconDir.mkdirs()
+            file("src/main/res/mipmap-" + density + "/ic_launcher.jpg").writeBytes(logoBytes)
+            file("src/main/res/mipmap-" + density + "/ic_launcher_round.jpg").writeBytes(logoBytes)
         }
+
         val adaptiveDir = file("src/main/res/mipmap-anydpi-v26")
         adaptiveDir.mkdirs()
-        val adaptive = """<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+        val adaptiveXml = """<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/launcher_icon_background" />
     <foreground android:drawable="@drawable/codm_optimizer_logo" />
 </adaptive-icon>"""
-        java.io.File(adaptiveDir, "ic_launcher.xml").writeText(adaptive)
-        java.io.File(adaptiveDir, "ic_launcher_round.xml").writeText(adaptive)
+        file("src/main/res/mipmap-anydpi-v26/ic_launcher.xml").writeText(adaptiveXml)
+        file("src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml").writeText(adaptiveXml)
+
         val valuesDir = file("src/main/res/values")
         valuesDir.mkdirs()
-        java.io.File(valuesDir, "launcher_icon_colors.xml").writeText(
+        file("src/main/res/values/launcher_icon_colors.xml").writeText(
             """<resources><color name="launcher_icon_background">#080312</color></resources>"""
         )
     }
