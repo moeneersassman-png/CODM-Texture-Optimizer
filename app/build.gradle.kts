@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val launcherIconVersion = 19
+val launcherIconVersion = 20
 val launcherIconName = "ic_launcher_v$launcherIconVersion"
 val launcherRoundIconName = "ic_launcher_round_v$launcherIconVersion"
 
@@ -18,7 +18,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = launcherIconVersion
-        versionName = "1.19"
+        versionName = "1.20"
     }
 
     signingConfigs {
@@ -73,10 +73,17 @@ val generateCodmLauncherIcons by tasks.registering {
         adaptiveDir.mkdirs()
         val adaptiveXml = """<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/launcher_icon_background" />
-    <foreground android:drawable="@drawable/codm_optimizer_logo_v$launcherIconVersion" />
+    <foreground android:drawable="@drawable/launcher_icon_foreground_v$launcherIconVersion" />
 </adaptive-icon>"""
         file("src/main/res/mipmap-anydpi-v26/" + launcherIconName + ".xml").writeText(adaptiveXml)
         file("src/main/res/mipmap-anydpi-v26/" + launcherRoundIconName + ".xml").writeText(adaptiveXml)
+
+        val foregroundDir = file("src/main/res/drawable")
+        foregroundDir.mkdirs()
+        val foregroundXml = """<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/codm_optimizer_logo_v$launcherIconVersion"
+    android:inset="18%" />"""
+        file("src/main/res/drawable/launcher_icon_foreground_v$launcherIconVersion.xml").writeText(foregroundXml)
 
         val valuesDir = file("src/main/res/values")
         valuesDir.mkdirs()
