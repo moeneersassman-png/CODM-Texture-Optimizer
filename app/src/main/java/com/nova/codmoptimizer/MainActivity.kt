@@ -869,7 +869,7 @@ class MainActivity : Activity() {
             }
             content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
-        actionCard("1-Tap Display Profile", "Selected: \${oneTapProfileLabel()}. Tap to choose the resolution used before CODM opens.") { showOneTapProfilePicker() }
+        actionCard("1-Tap Display Profile", "Selected: ${oneTapProfileLabel()}. Tap to choose the resolution used before CODM opens.") { showOneTapProfilePicker() }
         text("QUICK ACCESS", 11, muted, true, 14)
         button("⚡   OPTIMIZE & OPEN CODM") { runOneTapOptimizer() }
         actionCard("Huawei Performance Mode", "Open battery settings to enable the phone's built-in Performance mode manually") { openHuaweiPerformanceSettings() }
@@ -886,7 +886,7 @@ class MainActivity : Activity() {
         }
         actionCard("Touch Response Test", "Measure touch events delivered to Android") { showTouchTest() }
         actionCard("Display Profiles", "Manage and restore system display settings") { withDisplayService { showDisplayProfiles(it) } }
-        actionCard("1-Tap CODM Profile", "Choose the resolution that will be applied automatically before CODM opens. Current: \${oneTapProfileLabel()}") { showOneTapProfilePicker() }
+        actionCard("1-Tap CODM Profile", "Choose the resolution that will be applied automatically before CODM opens. Current: ${oneTapProfileLabel()}") { showOneTapProfilePicker() }
         actionCard("Huawei Performance Mode", "Open battery settings; EMUI does not expose a reliable app switch for this mode") { openHuaweiPerformanceSettings() }
         infoCard("Recommended: 1.47× stretch", "A starting point only. Results depend on CODM and EMUI scaling.", "ⓘ")
         button("↺   RESTORE ORIGINAL DISPLAY") { withDisplayService { restoreDisplay(it) } }
