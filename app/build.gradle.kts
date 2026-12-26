@@ -40,54 +40,33 @@ dependencies {
 }
 
 
-// Generate proper legacy and adaptive launcher icons from the official artwork.
+// Generate Android adaptive and legacy launcher icon resources from the original logo.
 val generateCodmLauncherIcons by tasks.registering {
+    dependsOn(decodeCodmLogo)
     doLast {
-        val encodedLogo = file("src/main/logo/codm_optimizer_logo.jpg.b64")
-        if (!encodedLogo.exists()) throw GradleException("CODM Optimizer logo source is missing")
-        val bytes = Base64.getDecoder().decode(encodedLogo.readText().trim())
-        val source = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(bytes))
-            ?: throw GradleException("Could not decode CODM Optimizer logo")
-        fun render(size: Int, safeInset: Boolean): java.awt.image.BufferedImage {
-            val type = if (safeInset) java.awt.image.BufferedImage.TYPE_INT_ARGB else java.awt.image.BufferedImage.TYPE_INT_RGB
-            val out = java.awt.image.BufferedImage(size, size, type)
-            val graphics = out.createGraphics()
-            if (safeInset) {
-                graphics.composite = java.awt.AlphaComposite.Clear
-                graphics.fillRect(0, 0, size, size)
-                graphics.composite = java.awt.AlphaComposite.SrcOver
-            } else {
-                graphics.color = java.awt.Color(8, 3, 18)
-                graphics.fillRect(0, 0, size, size)
-            }
-            val scale = if (safeInset) 0.68 else 1.0
-            val w = (size * scale).toInt()
-            val h = (size * scale).toInt()
-            graphics.drawImage(source, (size-w)/2, (size-h)/2, w, h, null)
-            graphics.dispose()
-            return out
-        }
-        val foreground = file("src/main/res/drawable-nodpi/ic_launcher_foreground.png")
-        foreground.parentFile.mkdirs()
-        javax.imageio.ImageIO.write(render(512, true), "png", foreground)
-        val sizes = mapOf("mdpi" to 48, "hdpi" to 72, "xhdpi" to 96, "xxhdpi" to 144, "xxxhdpi" to 192)
-        sizes.forEach { (density, size) ->
+        val sourceLogo = file("src/main/res/drawable-nodpi/codm_optimizer_logo.jpg")
+        if (!sourceLogo.exists()) throw GradleException("Decoded CODM Optimizer logo is missing")
+        val logoBytes = sourceLogo.readBytes()
+        val densities = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
+        densities.forEach { density ->
             val dir = file("src/main/res/mipmap-" + density)
             dir.mkdirs()
-            javax.imageio.ImageIO.write(render(size, false), "png", file(dir, "ic_launcher.png"))
-            javax.imageio.ImageIO.write(render(size, false), "png", file(dir, "ic_launcher_round.png"))
+            java.io.File(dir, "ic_launcher.jpg").writeBytes(logoBytes)
+            java.io.File(dir, "ic_launcher_round.jpg").writeBytes(logoBytes)
         }
         val adaptiveDir = file("src/main/res/mipmap-anydpi-v26")
         adaptiveDir.mkdirs()
         val adaptive = """<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/launcher_icon_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <foreground android:drawable="@drawable/codm_optimizer_logo" />
 </adaptive-icon>"""
-        file(adaptiveDir, "ic_launcher.xml").writeText(adaptive)
-        file(adaptiveDir, "ic_launcher_round.xml").writeText(adaptive)
-        val colors = file("src/main/res/values/launcher_icon_colors.xml")
-        colors.parentFile.mkdirs()
-        colors.writeText("""<resources><color name="launcher_icon_background">#080312</color></resources>""")
+        java.io.File(adaptiveDir, "ic_launcher.xml").writeText(adaptive)
+        java.io.File(adaptiveDir, "ic_launcher_round.xml").writeText(adaptive)
+        val valuesDir = file("src/main/res/values")
+        valuesDir.mkdirs()
+        java.io.File(valuesDir, "launcher_icon_colors.xml").writeText(
+            """<resources><color name="launcher_icon_background">#080312</color></resources>"""
+        )
     }
 }
 tasks.named("preBuild").configure { dependsOn(generateCodmLauncherIcons) }
