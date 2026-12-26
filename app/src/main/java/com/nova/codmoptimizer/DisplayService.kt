@@ -28,13 +28,13 @@ class DisplayService : IDisplayService.Stub() {
     override fun resetSize(): String = wm("reset")
 
     override fun manageBackgroundApps(packageNames: Array<out String>, restrict: Boolean): String {
-        val protected = setOf(BuildConfig.APPLICATION_ID, "com.nova.codmoptimizer",
+        val protected = setOf("com.nova.codmoptimizer", "com.nova.codmoptimizer",
             "com.activision.callofduty.shooter",
             "com.garena.game.codm", "com.vng.codmvn", "moe.shizuku.privileged.api",
             "com.huawei.powergenie", "com.huawei.systemmanager", "com.huawei.android.hwaps")
         val packages = packageNames.filter {
             it.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) &&
-                it != BuildConfig.APPLICATION_ID &&
+                it != "com.nova.codmoptimizer" &&
                 it != "com.nova.codmoptimizer" &&
                 it !in protected
         }.distinct()
