@@ -1003,42 +1003,6 @@ class MainActivity : Activity() {
         content.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
-    private val purple: Int = Color.rgb(139, 35, 255)
-    private val purpleBright: Int = Color.rgb(190, 104, 255)
-
-    private fun rounded(color: Int, radius: Int, stroke: Int = Color.rgb(54, 27, 79)): android.graphics.drawable.GradientDrawable =
-        android.graphics.drawable.GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = radius.toFloat()
-            setStroke(dp(1), stroke)
-        }
-
-    private fun roundedGradient(top: Int, bottom: Int, radius: Int, stroke: Int): android.graphics.drawable.GradientDrawable =
-        android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            intArrayOf(top, bottom)
-        ).apply {
-            cornerRadius = radius.toFloat()
-            setStroke(dp(1), stroke)
-        }
-
-    private fun featureCard(title: String, description: String) {
-        val box = card()
-        box.addView(TextView(this).apply {
-            text = title
-            setTextColor(white)
-            textSize = 15f
-            setTypeface(null, 1)
-        })
-        box.addView(TextView(this).apply {
-            text = description
-            setTextColor(muted)
-            textSize = 12f
-            setPadding(0, dp(5), 0, 0)
-        })
-        content.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-    }
-
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(15), dp(14), dp(15), dp(14))
