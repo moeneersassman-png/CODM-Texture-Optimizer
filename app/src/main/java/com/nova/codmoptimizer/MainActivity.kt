@@ -820,13 +820,12 @@ class MainActivity : Activity() {
             setPadding(dp(15), dp(17), dp(15), dp(17))
             background = roundedGradient(Color.rgb(25, 5, 45), Color.rgb(7, 5, 15), dp(20), purple)
         }
-        header.addView(TextView(this).apply { text = "♛"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(purpleBright) })
-        header.addView(TextView(this).apply {
-            text = "CODM"; textSize = 36f; setTypeface(null, 1); gravity = Gravity.CENTER; setTextColor(white); letterSpacing = .05f
-        })
-        header.addView(TextView(this).apply {
-            text = "OPTIMIZER"; textSize = 27f; setTypeface(null, 1); gravity = Gravity.CENTER; setTextColor(purpleBright); letterSpacing = .02f
-        })
+        header.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.codm_optimizer_logo)
+            contentDescription = "CODM Optimizer logo"
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+        }, LinearLayout.LayoutParams(-1, dp(220)))
         header.addView(TextView(this).apply {
             text = "MAX FPS  •  BETTER AUDIO  •  ZERO LAG"; textSize = 10f; gravity = Gravity.CENTER
             setTextColor(muted); setPadding(0, dp(8), 0, dp(14))
