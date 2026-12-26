@@ -928,7 +928,7 @@ class MainActivity : Activity() {
 
     // These packages are never targeted, even if Huawei reports one as a user app.
     private fun protectedPackages(): Set<String> = setOf(
-        packageName,
+        packageName, BuildConfig.APPLICATION_ID, "com.nova.codmoptimizer",
         "com.activision.callofduty.shooter", "com.garena.game.codm", "com.vng.codmvn",
         "moe.shizuku.privileged.api",
         "com.huawei.powergenie", "com.huawei.systemmanager", "com.huawei.android.hwaps"
@@ -939,7 +939,10 @@ class MainActivity : Activity() {
         return packageManager.getInstalledApplications(0).filter { app ->
             val system = (app.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or
                 android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
-            !system && app.packageName !in protectedPackages() &&
+            !system && app.packageName != packageName &&
+                app.packageName != BuildConfig.APPLICATION_ID &&
+                app.packageName != "com.nova.codmoptimizer" &&
+                app.packageName !in protectedPackages() &&
                 app.packageName !in whitelist &&
                 packageManager.getLaunchIntentForPackage(app.packageName) != null
         }.map { it.packageName }.distinct().sorted()
