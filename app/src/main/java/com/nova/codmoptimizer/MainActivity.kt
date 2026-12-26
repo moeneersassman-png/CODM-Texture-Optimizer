@@ -821,7 +821,7 @@ class MainActivity : Activity() {
             background = roundedGradient(Color.rgb(25, 5, 45), Color.rgb(7, 5, 15), dp(20), purple)
         }
         header.addView(android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.codm_optimizer_logo_v20)
+            setImageResource(R.drawable.codm_optimizer_logo_v21)
             contentDescription = "CODM Optimizer logo"
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
