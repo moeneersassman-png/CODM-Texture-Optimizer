@@ -4,4 +4,5 @@ interface IDisplayService {
     String setSize(int width, int height);
     String resetSize();
     String manageBackgroundApps(in String[] packageNames, boolean restrict);
+    String getAudioDiagnostics();
 }
