@@ -52,6 +52,7 @@ dependencies {
 }
 
 // Generate a NEW resource name for each release so launchers can detect icon changes.
+// v1.27 includes the corrected first-enable footstep EQ preset and +2 dB volume default.
 val generateCodmLauncherIcons by tasks.registering {
     doLast {
         val logoFile = file("src/main/logo/codm_logo_256.jpg")
