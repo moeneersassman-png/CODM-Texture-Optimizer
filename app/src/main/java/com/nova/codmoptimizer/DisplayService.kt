@@ -27,6 +27,20 @@ class DisplayService : IDisplayService.Stub() {
     }
     override fun resetSize(): String = wm("reset")
 
+    override fun getAudioDiagnostics(): String {
+        val output = runCommand("/system/bin/dumpsys", "media.audio_flinger")
+        if (output.startsWith("ERROR:")) return output
+        val lines = output.lines()
+        val matches = lines.filter { line ->
+            val lower = line.lowercase()
+            lower.contains("session") || lower.contains("track") ||
+                lower.contains("client") || lower.contains("pid") ||
+                lower.contains("port id") || lower.contains("active")
+        }
+        val report = matches.joinToString("\\n").take(12000)
+        return if (report.isBlank()) "AudioFlinger returned no session/track details. Raw output length: ${output.length}" else report
+    }
+
     override fun manageBackgroundApps(packageNames: Array<out String>, restrict: Boolean): String {
         val protected = setOf("com.nova.codmoptimizer", "com.nova.codmoptimizer",
             "com.activision.callofduty.shooter",
