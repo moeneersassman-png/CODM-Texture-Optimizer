@@ -154,7 +154,7 @@ class MainActivity : Activity() {
             }
             val args = rikka.shizuku.Shizuku.UserServiceArgs(
                 android.content.ComponentName(this, DisplayService::class.java)
-            ).daemon(false).processNameSuffix("display").debuggable(false).version(1)
+            ).daemon(false).processNameSuffix("display").debuggable(false).version(2)
             val connection = object : android.content.ServiceConnection {
                 override fun onServiceConnected(name: android.content.ComponentName?, binder: android.os.IBinder?) {
                     val service = IDisplayService.Stub.asInterface(binder)
@@ -889,7 +889,7 @@ class MainActivity : Activity() {
             background = roundedGradient(Color.rgb(25, 5, 45), Color.rgb(7, 5, 15), dp(20), purple)
         }
         header.addView(android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.codm_optimizer_logo_v24)
+            setImageResource(R.drawable.codm_optimizer_logo_v25)
             contentDescription = "CODM Optimizer logo"
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
@@ -978,6 +978,27 @@ class MainActivity : Activity() {
         actionCard("Adjust Volume Level", "Set the boost from 0.0 to +6.0 dB") { showVolumeBoostPanel() }
         infoCard("Important", "ON means Android accepted the audio effect. It does not guarantee Huawei routes it into CODM; test in-game playback.", "ⓘ")
         actionCard("Bluetooth Stereo", "Keep game media in stereo while using Discord") { renderPage("bluetooth") }
+        actionCard("CODM Audio Session Diagnostic", "Inspect Android audio tracks using Shizuku") {
+            AlertDialog.Builder(this)
+                .setTitle("Before running the test")
+                .setMessage("1. Start CODM and enter a match or training range.\\n2. Leave CODM playing sound in the foreground.\\n3. Return to CODM Optimizer without force-stopping CODM, then tap this test.\\n\\nThis reads Android audio diagnostics only. It does not change game files or audio.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("RUN TEST") { _, _ ->
+                    withDisplayService { service ->
+                        val report = try { service.audioDiagnostics } catch (e: Exception) { "Diagnostic failed: ${e.message}" }
+                        val view = TextView(this).apply {
+                            text = report
+                            textSize = 11f
+                            setTextColor(white)
+                            setPadding(dp(14), dp(12), dp(14), dp(12))
+                            typeface = android.graphics.Typeface.MONOSPACE
+                        }
+                        val scroll = ScrollView(this).apply { addView(view) }
+                        AlertDialog.Builder(this).setTitle("AudioFlinger report").setView(scroll)
+                            .setPositiveButton("CLOSE", null).show()
+                    }
+                }.show()
+        }
         actionCard("Audio limitations", "Some Huawei audio routes may ignore app effects", "ⓘ") {
             AlertDialog.Builder(this).setTitle("Audio compatibility").setMessage("Android and EMUI decide which audio effects are active. Discord may switch Bluetooth earbuds to mono call audio.").setPositiveButton("OK", null).show()
         }
