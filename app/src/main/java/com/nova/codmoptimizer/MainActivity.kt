@@ -7,7 +7,6 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -238,41 +237,6 @@ class MainActivity : Activity() {
                     }
                 }
             }.setNegativeButton("Cancel", null).show()
-    }
-
-    private fun activateBluetoothStereoMode() {
-        try {
-            val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            // Ask Android to leave Bluetooth call audio mode. This is best-effort:
-            // Discord/GBox can request headset communication audio again.
-            audio.stopBluetoothSco()
-            audio.isBluetoothScoOn = false
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                audio.clearCommunicationDevice()
-            }
-            audio.mode = AudioManager.MODE_NORMAL
-            Toast.makeText(this, "Requested normal Bluetooth media audio", Toast.LENGTH_LONG).show()
-            AlertDialog.Builder(this)
-                .setTitle("Bluetooth stereo + phone mic")
-                .setMessage(
-                    "1. Open your paired Bluetooth headset settings.\n\n" +
-                    "2. Turn OFF “Phone calls” / “Calls” if that option is available.\n" +
-                    "3. Keep “Media audio” ON.\n\n" +
-                    "4. In Discord, allow microphone access and use the phone microphone / Default input if offered.\n\n" +
-                    "Then join voice chat and test CODM. If Discord or GBox re-enables headset call audio, Android may switch back to mono. This app cannot force another app's microphone choice or override every headset's Bluetooth profile."
-                )
-                .setPositiveButton("OPEN BLUETOOTH SETTINGS") { _, _ ->
-                    try {
-                        startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                    } catch (_: Exception) {
-                        startActivity(Intent(Settings.ACTION_SETTINGS))
-                    }
-                }
-                .setNegativeButton("DONE", null)
-                .show()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Could not change Bluetooth audio mode: ${e.message}", Toast.LENGTH_LONG).show()
-        }
     }
 
     private fun showTouchTest() {
@@ -748,7 +712,6 @@ class MainActivity : Activity() {
             "display" -> renderDisplayPage()
             "audio" -> renderAudioPage()
             "ram" -> renderRamPage()
-            "bluetooth" -> renderBluetoothPage()
             "settings" -> renderSettingsPage()
             "about" -> renderAboutPage()
             "tools" -> renderToolsPage()
@@ -766,7 +729,7 @@ class MainActivity : Activity() {
         )
         tabs.forEach { item ->
             val active = currentPage == item.third ||
-                (currentPage in listOf("display", "audio", "ram", "bluetooth") && item.third == "home")
+                (currentPage in listOf("display", "audio", "ram") && item.third == "home")
             val tab = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -934,8 +897,7 @@ class MainActivity : Activity() {
             Triple("▣", "FPS & Display Settings", "display"),
             Triple("♫", "Audio Enhancements", "audio"),
             Triple("♜", "RAM Cleaner", "ram"),
-            Triple("ᛒ", "Bluetooth Stereo", "bluetooth")
-        )
+                    )
         for (i in grid.indices step 2) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (j in i..minOf(i + 1, grid.lastIndex)) {
@@ -995,7 +957,6 @@ class MainActivity : Activity() {
         }
         actionCard("Adjust Volume Level", "Set the boost from 0.0 to +6.0 dB") { showVolumeBoostPanel() }
         infoCard("Important", "ON means Android accepted the audio effect. It does not guarantee Huawei routes it into CODM; test in-game playback.", "ⓘ")
-        actionCard("Bluetooth Stereo", "Keep game media in stereo while using Discord") { renderPage("bluetooth") }
         actionCard("CODM Audio Session Diagnostic", "Inspect Android audio tracks using Shizuku") {
             AlertDialog.Builder(this)
                 .setTitle("Before running the test")
@@ -1045,15 +1006,6 @@ class MainActivity : Activity() {
         actionCard("Whitelist", "Manage important apps to keep safe") { showRamWhitelist() }
         actionCard("Restore Access", "Undo restrictions applied by the cleaner") { restoreBackgroundApps() }
         infoCard("Keeps CODM Optimizer and essential apps safe", "The optimizer, CODM, Shizuku and Huawei power services are protected. Cleaning can interrupt notifications and sync.", "ⓘ")
-    }
-
-    private fun renderBluetoothPage() {
-        pageHeading("ᛒ", "Bluetooth Stereo")
-        infoCard("♫     )))      ᛒ      (((     ♫", "Keep game audio in stereo while using Discord", "ᛒ")
-        infoCard("Status", "Bluetooth status is controlled by Android. Use the quick setup below.", "●")
-        button("♬   OPTIMIZE AUDIO") { activateBluetoothStereoMode() }
-        infoCard("Quick Setup", "1. Connect your Bluetooth headset\n2. Turn off “Phone calls” in Bluetooth settings\n3. Leave “Media audio” on\n4. Select the phone microphone in Discord")
-        button("OPEN BLUETOOTH SETTINGS") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
     }
 
     private fun checkForUpdates() {
@@ -1114,7 +1066,7 @@ class MainActivity : Activity() {
         content.addView(logo, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; bottomMargin = dp(12) })
         TextView(this).apply { text = "CODM Optimizer"; textSize = 22f; setTypeface(null, 1); gravity = Gravity.CENTER; setTextColor(white) }.also { content.addView(it) }
         TextView(this).apply { text = "v1.14\n\nPlay Better. Perform Higher."; textSize = 14f; gravity = Gravity.CENTER; setTextColor(purpleBright); setPadding(0, dp(8), 0, dp(20)) }.also { content.addView(it) }
-        listOf("Stretch Resolution", "Touch Response Test", "Footstep EQ", "Volume Boost", "RAM Cleaner", "Bluetooth Stereo").forEach {
+        listOf("Stretch Resolution", "Touch Response Test", "Footstep EQ", "Volume Boost", "RAM Cleaner").forEach {
             TextView(this).apply { text = "✓   $it"; textSize = 14f; setTextColor(Color.rgb(91, 225, 104)); setPadding(dp(20), dp(6), 0, dp(6)) }.also { v -> content.addView(v) }
         }
         TextView(this).apply { text = "\nMade for CODM Players  ♥"; textSize = 12f; gravity = Gravity.CENTER; setTextColor(muted) }.also { content.addView(it) }
