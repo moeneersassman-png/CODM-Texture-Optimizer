@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val launcherIconVersion = 24
+val launcherIconVersion = 25
 val launcherIconName = "ic_launcher_v$launcherIconVersion"
 val launcherRoundIconName = "ic_launcher_round_v$launcherIconVersion"
 
@@ -18,7 +18,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = launcherIconVersion
-        versionName = "1.24"
+        versionName = "1.25"
     }
 
     signingConfigs {
