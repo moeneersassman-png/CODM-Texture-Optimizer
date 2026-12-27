@@ -1,9 +1,10 @@
-# CODM Optimizer v1.0
+# Nova Audio Boost
 
-Native Kotlin Android companion app for Call of Duty: Mobile.
+A standalone Android app with a footsteps EQ preset and adjustable volume gain.
 
-This project provides device information, CODM launch/settings shortcuts, and a low-graphics setup guide. It does not modify CODM's private game files or bypass anti-cheat.
+- Package: `com.novaaudioboost`
+- Minimum Android: 7.0 (API 24)
+- Target SDK: 35
+- Audio effects are owned by a foreground service while enabled.
 
-## Build APK
-
-The GitHub Actions workflow in `.github/workflows/build-apk.yml` builds a debug APK. Open the Actions tab, select **Build CODM Optimizer APK**, and run the workflow. Download the `CODM-Optimizer-debug-apk` artifact when it finishes.
+**Important:** Android audio-effect support for global output session 0 varies by device and firmware. The app verifies whether Android reports the effect enabled, but cannot force EMUI to process every app's audio.
