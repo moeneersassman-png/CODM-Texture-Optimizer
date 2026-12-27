@@ -98,7 +98,7 @@ class MainActivity : Activity() {
     private var footstepEq: android.media.audiofx.Equalizer? = null
     private var eqToggleButton: TextView? = null
     private var volumeEnhancer: android.media.audiofx.LoudnessEnhancer? = null
-    private var volumeBoostMb = 0
+    private var volumeBoostMb = 2000
 
     private fun isFootstepEqEnabled(): Boolean =
         try { footstepEq?.enabled == true } catch (_: Exception) { false }
