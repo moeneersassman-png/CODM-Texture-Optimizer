@@ -113,10 +113,28 @@ class MainActivity : Activity() {
 
     private fun toggleFootstepEq() {
         try {
+            val isNewEffect = footstepEq == null
             val eq = footstepEq ?: android.media.audiofx.Equalizer(0, 0).also { footstepEq = it }
-            eq.enabled = !isFootstepEqEnabled()
+            val nextState = !isFootstepEqEnabled()
+            if (nextState && isNewEffect) {
+                val range = eq.bandLevelRange
+                for (i in 0 until eq.numberOfBands.toInt()) {
+                    val hz = eq.getCenterFreq(i.toShort()) / 1000
+                    val gain = when {
+                        hz < 100 -> -500
+                        hz < 300 -> -300
+                        hz < 1000 -> 0
+                        hz < 2000 -> 200
+                        hz < 6000 -> 400
+                        hz < 12000 -> 200
+                        else -> 0
+                    }
+                    eq.setBandLevel(i.toShort(), gain.coerceIn(range[0].toInt(), range[1].toInt()).toShort())
+                }
+            }
+            eq.enabled = nextState
             updateEqToggleLabel()
-            Toast.makeText(this, if (eq.enabled) "Footstep EQ is ON" else "Footstep EQ is OFF", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, if (eq.enabled) "Footstep EQ preset is ON" else "Footstep EQ is OFF", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
             Toast.makeText(this, "EQ could not be enabled: ${e.message}", Toast.LENGTH_LONG).show()
         }
