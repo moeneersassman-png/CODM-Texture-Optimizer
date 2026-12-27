@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <application android:theme="@style/AppTheme" android:label="CODM Optimizer" android:icon="@drawable/codm_optimizer_logo_v27" android:roundIcon="@drawable/codm_optimizer_logo_v27" android:allowBackup="false" android:supportsRtl="true">
+    <application android:theme="@style/AppTheme" android:label="CODM Optimizer" android:icon="@drawable/codm_optimizer_logo_v28" android:roundIcon="@drawable/codm_optimizer_logo_v28" android:allowBackup="false" android:supportsRtl="true">
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false" android:grantUriPermissions="true">
@@ -17,7 +17,7 @@
             android:multiprocess="false" android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
         <activity android:name=".MainActivity" android:exported="true"
-            android:icon="@drawable/codm_optimizer_logo_v27">
+            android:icon="@drawable/codm_optimizer_logo_v28">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
