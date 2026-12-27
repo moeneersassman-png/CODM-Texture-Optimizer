@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val launcherIconVersion = 27
+val launcherIconVersion = 28
 val launcherIconName = "ic_launcher_v$launcherIconVersion"
 val launcherRoundIconName = "ic_launcher_round_v$launcherIconVersion"
 
@@ -18,7 +18,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = launcherIconVersion
-        versionName = "1.27"
+        versionName = "1.28"
     }
 
     signingConfigs {
@@ -52,7 +52,7 @@ dependencies {
 }
 
 // Generate a NEW resource name for each release so launchers can detect icon changes.
-// v1.27 includes the corrected first-enable footstep EQ preset and +2 dB volume default.
+// v1.28 removes the Bluetooth Stereo audio-routing feature to avoid Discord mic conflicts.
 val generateCodmLauncherIcons by tasks.registering {
     doLast {
         val logoFile = file("src/main/logo/codm_logo_256.jpg")
