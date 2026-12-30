@@ -7,6 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -116,7 +119,35 @@ class MainActivity : Activity() {
         val info = card()
         textInto(info, "LIVE STATUS", 13, Color.rgb(195, 150, 255), true)
         status = textInto(info, "Connecting to audio engine…", 14, Color.WHITE, false)
-        textInto(info, "Keep the notification visible while effects are active. EMUI may still restrict global audio processing.", 12, Color.LTGRAY, false).apply { setPadding(0, dp(10), 0, 0) }
+        textInto(info, "Keep the notification visible while effects are active. Allow background activity below to reduce Huawei battery restrictions.", 12, Color.LTGRAY, false).apply { setPadding(0, dp(10), 0, 0) }
+
+        val protection = TextView(this).apply {
+            text = "PROTECT AUDIO FROM HUAWEI GAME BOOST"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            background = rounded(Color.rgb(47, 65, 105), 16)
+            setPadding(dp(12), dp(15), dp(12), dp(15))
+            setOnClickListener {
+                try {
+                    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                    if (Build.VERSION.SDK_INT >= 23 && !pm.isIgnoringBatteryOptimizations(packageName)) {
+                        startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:$packageName")))
+                    } else {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:$packageName")))
+                    }
+                } catch (_: Exception) {
+                    try {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:$packageName")))
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+        root.addView(protection, params(top = 14))
 
         val off = TextView(this).apply {
             text = "TURN EVERYTHING OFF"
